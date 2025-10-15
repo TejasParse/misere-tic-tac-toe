@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <color name="game_background">#212121</color>
+    <color name="game_text_and_icons">#E0E0E0</color>
+    <color name="button_background">#03A9F4</color>
+    <color name="computer_o_color">#FF000000</color>
+</resources>

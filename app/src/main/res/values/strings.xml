@@ -1,0 +1,11 @@
+<resources>
+    <!-- Your app's main name -->
+    <string name="app_name">MesereTicTacToe</string>
+
+    <!-- New strings for the main menu -->
+    <string name="app_title">Mesere Tic-Tac-Toe</string>
+    <string name="play_computer">Play with Computer</string>
+    <string name="play_friend">Play with a Friend</string>
+    <string name="settings_button_description">Settings</string>
+    <string name="history_button_description">Game History</string>
+</resources>

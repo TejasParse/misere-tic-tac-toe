@@ -1,0 +1,214 @@
+package com.example.meseretictactoe
+
+// Add these new imports
+import android.content.Context
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+// ... other imports
+import androidx.appcompat.app.AppCompatActivity
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.GridLayout
+import android.widget.ImageButton
+import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.ContextCompat
+
+class GameActivity : AppCompatActivity() {
+    // ... (All your existing properties)
+    private lateinit var statusTextView: TextView
+    private lateinit var gameGrid: GridLayout
+    private lateinit var playAgainButton: Button
+    private lateinit var backToHomeButton: Button
+    private lateinit var backButton: ImageButton
+    private lateinit var resetButton: ImageButton
+    private lateinit var exitDialog: ConstraintLayout
+    private lateinit var resetDialog: ConstraintLayout
+    private lateinit var dialogButtonYes: Button
+    private lateinit var dialogButtonNo: Button
+    private lateinit var resetDialogButtonYes: Button
+    private lateinit var resetDialogButtonNo: Button
+    private var board = Array(9) { ' ' }
+    private var isPlayerTurn = true
+    private var isGameActive = true
+    private lateinit var difficulty: String
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // ... (Your existing onCreate code)
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_game)
+        statusTextView = findViewById(R.id.statusTextView)
+        gameGrid = findViewById(R.id.gameGrid)
+        playAgainButton = findViewById(R.id.playAgainButton)
+        backToHomeButton = findViewById(R.id.backToHomeButton)
+        backButton = findViewById(R.id.backButton)
+        resetButton = findViewById(R.id.resetButton)
+        exitDialog = findViewById(R.id.exitDialog)
+        resetDialog = findViewById(R.id.resetDialog)
+        dialogButtonYes = findViewById(R.id.dialogButtonYes)
+        dialogButtonNo = findViewById(R.id.dialogButtonNo)
+        resetDialogButtonYes = findViewById(R.id.resetDialogButtonYes)
+        resetDialogButtonNo = findViewById(R.id.resetDialogButtonNo)
+        difficulty = intent.getStringExtra("DIFFICULTY_LEVEL") ?: "Easy"
+        createBoard()
+        playAgainButton.setOnClickListener { resetGame() }
+        backToHomeButton.setOnClickListener { finish() }
+        backButton.setOnClickListener { handleBackButtonPress() }
+        resetButton.setOnClickListener { handleResetButtonPress() }
+        setupDialogListeners()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                handleBackButtonPress()
+            }
+        })
+    }
+
+    private fun endGame(winner: String) {
+        isGameActive = false
+        val resultText: String
+        when (winner) {
+            "X_WINS" -> {
+                statusTextView.text = "You Win!"
+                resultText = "You"
+            }
+            "O_WINS" -> {
+                statusTextView.text = "You Lose!"
+                resultText = "Computer"
+            }
+            else -> {
+                statusTextView.text = "It's a Tie!"
+                resultText = "Draw"
+            }
+        }
+        playAgainButton.visibility = View.VISIBLE
+        backToHomeButton.visibility = View.VISIBLE
+
+        // ### NEW: SAVE THE GAME RECORD ###
+        saveGameRecord(resultText)
+    }
+
+    // ### NEW FUNCTIONS FOR SAVING/LOADING ###
+    private fun saveGameRecord(winner: String) {
+        val sdf = SimpleDateFormat("MMM dd, yyyy 'at' hh:mm a", Locale.getDefault())
+        val timestamp = sdf.format(Date())
+
+        val record = GameRecord(
+            timestamp = timestamp,
+            winner = winner,
+            difficulty = difficulty,
+            opponent = "Computer" // Hardcoded for now
+        )
+
+        val records = loadGameRecords().toMutableList()
+        records.add(0, record) // Add new record to the top of the list
+
+        val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)
+        val editor = sharedPrefs.edit()
+        val gson = Gson()
+        val json = gson.toJson(records)
+        editor.putString("GAME_HISTORY", json)
+        editor.apply()
+    }
+
+    private fun loadGameRecords(): List<GameRecord> {
+        val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)
+        val gson = Gson()
+        val json = sharedPrefs.getString("GAME_HISTORY", null)
+        val type = object : TypeToken<List<GameRecord>>() {}.type
+        return gson.fromJson(json, type) ?: emptyList()
+    }
+
+    // ... (All your other functions: resetGame, computerTurn, etc. remain unchanged)
+    private fun handleBackButtonPress() {
+        if (isGameActive) {
+            exitDialog.visibility = View.VISIBLE
+        } else {
+            finish()
+        }
+    }
+    private fun handleResetButtonPress() {
+        if (isGameActive) {
+            resetDialog.visibility = View.VISIBLE
+        } else {
+            resetGame()
+        }
+    }
+    private fun setupDialogListeners() {
+        dialogButtonYes.setOnClickListener { finish() }
+        dialogButtonNo.setOnClickListener { exitDialog.visibility = View.GONE }
+        resetDialogButtonYes.setOnClickListener {
+            resetGame()
+            resetDialog.visibility = View.GONE
+        }
+        resetDialogButtonNo.setOnClickListener {
+            resetDialog.visibility = View.GONE
+        }
+    }
+    private fun resetGame() {
+        board = Array(9) { ' ' }
+        isGameActive = true
+        isPlayerTurn = true
+        statusTextView.text = "Your Turn"
+        playAgainButton.visibility = View.GONE
+        backToHomeButton.visibility = View.GONE
+        for (i in 0 until gameGrid.childCount) {
+            (gameGrid.getChildAt(i) as Button).text = ""
+        }
+    }
+    private fun onCellClicked(view: View) {
+        if (!isGameActive || !isPlayerTurn) return
+        val cell = view as Button
+        val tag = cell.tag as Int
+        if (board[tag] == ' ') {
+            board[tag] = GameLogic.PLAYER_X
+            cell.text = GameLogic.PLAYER_X.toString()
+            cell.setTextColor(ContextCompat.getColor(this, R.color.button_background))
+            isPlayerTurn = false
+            checkGameState()
+        }
+    }
+    private fun checkGameState() {
+        val winner = GameLogic.checkWinner(board)
+        if (winner != "IN_PROGRESS") {
+            endGame(winner)
+        } else if (!isPlayerTurn) {
+            computerTurn()
+        } else {
+            statusTextView.text = "Your Turn"
+            isGameActive = true
+        }
+    }
+    private fun computerTurn() {
+        statusTextView.text = "Computer is thinking..."
+        isGameActive = false
+        Handler(Looper.getMainLooper()).postDelayed({
+            val move = GameLogic.getComputerMove(board, difficulty)
+            if (move != -1) {
+                board[move] = GameLogic.PLAYER_O
+                val cell = gameGrid.findViewWithTag<Button>(move)
+                cell.text = GameLogic.PLAYER_O.toString()
+                cell.setTextColor(ContextCompat.getColor(this, R.color.computer_o_color))
+                isPlayerTurn = true
+                checkGameState()
+            }
+        }, 1000)
+    }
+    private fun createBoard() {
+        for (i in 0..8) {
+            val cell = Button(this)
+            cell.layoutParams = ViewGroup.LayoutParams(250, 250)
+            cell.tag = i
+            cell.textSize = 40f
+            cell.setOnClickListener { onCellClicked(it) }
+            gameGrid.addView(cell)
+        }
+    }
+}
