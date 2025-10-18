@@ -4,49 +4,74 @@ import android.content.Context
 import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
-import com.example.meseretictactoe.R
-
+import androidx.constraintlayout.widget.ConstraintLayout
 class MainActivity : AppCompatActivity() {
 
     private lateinit var difficultyTextView: TextView
+
+    private lateinit var opponentChoiceDialog: ConstraintLayout
+    private lateinit var onDeviceButton: Button
+    private lateinit var twoDeviceButton: Button
+    private lateinit var closeChoiceDialogButton: ImageButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         difficultyTextView = findViewById(R.id.difficultyTextView)
-
         val playComputerButton: Button = findViewById(R.id.playComputerButton)
         val playFriendButton: Button = findViewById(R.id.playFriendButton)
         val settingsButton: ImageButton = findViewById(R.id.settingsButton)
         val historyButton: ImageButton = findViewById(R.id.historyButton)
+
+        opponentChoiceDialog = findViewById(R.id.opponentChoiceDialog)
+        onDeviceButton = findViewById(R.id.onDeviceButton)
+        twoDeviceButton = findViewById(R.id.twoDeviceButton)
+        closeChoiceDialogButton = findViewById(R.id.closeChoiceDialogButton)
 
         settingsButton.setOnClickListener {
             val intent = Intent(this, SettingsActivity::class.java)
             startActivity(intent)
         }
 
-        // ### START OF CHANGE ###
         playComputerButton.setOnClickListener {
             val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)
             val difficulty = sharedPrefs.getString("DIFFICULTY_LEVEL", "Easy")
 
             val intent = Intent(this, GameActivity::class.java)
+            intent.putExtra("OPPONENT_TYPE", "Computer")
             intent.putExtra("DIFFICULTY_LEVEL", difficulty)
             startActivity(intent)
         }
-        // ### END OF CHANGE ###
 
         playFriendButton.setOnClickListener {
-            Toast.makeText(this, "Play with a Friend clicked!", Toast.LENGTH_SHORT).show()
+            opponentChoiceDialog.visibility = View.VISIBLE
         }
+
         historyButton.setOnClickListener {
             val intent = Intent(this, HistoryActivity::class.java)
             startActivity(intent)
+        }
+
+        onDeviceButton.setOnClickListener {
+            val intent = Intent(this, GameActivity::class.java)
+            intent.putExtra("OPPONENT_TYPE", "Friend")
+            startActivity(intent)
+            opponentChoiceDialog.visibility = View.GONE
+        }
+
+        twoDeviceButton.setOnClickListener {
+            Toast.makeText(this, "Two Device Play is not available yet", Toast.LENGTH_SHORT).show()
+            opponentChoiceDialog.visibility = View.GONE
+        }
+
+        closeChoiceDialogButton.setOnClickListener {
+            opponentChoiceDialog.visibility = View.GONE
         }
     }
 

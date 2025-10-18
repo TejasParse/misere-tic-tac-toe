@@ -22,9 +22,8 @@ class HistoryActivity : AppCompatActivity() {
         historyRecyclerView.layoutManager = LinearLayoutManager(this)
         historyRecyclerView.adapter = HistoryAdapter(gameRecords)
 
-        // ### NEW: Set the click listener ###
         backButton.setOnClickListener {
-            finish() // This closes the current screen and returns to the previous one
+            finish()
         }
     }
 

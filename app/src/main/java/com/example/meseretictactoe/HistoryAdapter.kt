@@ -23,9 +23,15 @@ class HistoryAdapter(private val gameRecords: List<GameRecord>) :
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val record = gameRecords[position]
+
         holder.winnerTextView.text = "Winner: ${record.winner}"
-        holder.detailsTextView.text = "vs ${record.opponent} (${record.difficulty})"
         holder.timestampTextView.text = record.timestamp
+
+        if (record.opponent == "Computer") {
+            holder.detailsTextView.text = "vs ${record.opponent} (${record.difficulty})"
+        } else {
+            holder.detailsTextView.text = "vs ${record.opponent}"
+        }
     }
 
     override fun getItemCount() = gameRecords.size

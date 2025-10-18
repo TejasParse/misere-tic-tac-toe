@@ -1,13 +1,6 @@
 package com.example.meseretictactoe
 
-// Add these new imports
 import android.content.Context
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-// ... other imports
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.os.Handler
@@ -21,9 +14,13 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class GameActivity : AppCompatActivity() {
-    // ... (All your existing properties)
     private lateinit var statusTextView: TextView
     private lateinit var gameGrid: GridLayout
     private lateinit var playAgainButton: Button
@@ -40,11 +37,15 @@ class GameActivity : AppCompatActivity() {
     private var isPlayerTurn = true
     private var isGameActive = true
     private lateinit var difficulty: String
+    private lateinit var opponentType: String
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // ... (Your existing onCreate code)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_game)
+
+        opponentType = intent.getStringExtra("OPPONENT_TYPE") ?: "Computer"
+        difficulty = intent.getStringExtra("DIFFICULTY_LEVEL") ?: "N/A"
+
         statusTextView = findViewById(R.id.statusTextView)
         gameGrid = findViewById(R.id.gameGrid)
         playAgainButton = findViewById(R.id.playAgainButton)
@@ -57,13 +58,26 @@ class GameActivity : AppCompatActivity() {
         dialogButtonNo = findViewById(R.id.dialogButtonNo)
         resetDialogButtonYes = findViewById(R.id.resetDialogButtonYes)
         resetDialogButtonNo = findViewById(R.id.resetDialogButtonNo)
-        difficulty = intent.getStringExtra("DIFFICULTY_LEVEL") ?: "Easy"
+
         createBoard()
+        setupListeners()
+        updateStatusText()
+    }
+
+    private fun setupListeners() {
         playAgainButton.setOnClickListener { resetGame() }
         backToHomeButton.setOnClickListener { finish() }
         backButton.setOnClickListener { handleBackButtonPress() }
         resetButton.setOnClickListener { handleResetButtonPress() }
-        setupDialogListeners()
+        dialogButtonYes.setOnClickListener { finish() }
+        dialogButtonNo.setOnClickListener { exitDialog.visibility = View.GONE }
+        resetDialogButtonYes.setOnClickListener {
+            resetGame()
+            resetDialog.visibility = View.GONE
+        }
+        resetDialogButtonNo.setOnClickListener {
+            resetDialog.visibility = View.GONE
+        }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 handleBackButtonPress()
@@ -71,31 +85,99 @@ class GameActivity : AppCompatActivity() {
         })
     }
 
+    private fun onCellClicked(view: View) {
+        if (!isGameActive) return
+
+        val cell = view as Button
+        val tag = cell.tag as Int
+
+        if (board[tag] == ' ') {
+            val currentPlayer = if (isPlayerTurn) GameLogic.PLAYER_X else GameLogic.PLAYER_O
+            board[tag] = currentPlayer
+            cell.text = currentPlayer.toString()
+
+            if (currentPlayer == GameLogic.PLAYER_X) {
+                cell.setTextColor(ContextCompat.getColor(this, R.color.button_background))
+            } else {
+                cell.setTextColor(ContextCompat.getColor(this, R.color.computer_o_color))
+            }
+
+            isPlayerTurn = !isPlayerTurn
+            checkGameState()
+        }
+    }
+
+    private fun checkGameState() {
+        val winner = GameLogic.checkWinner(board)
+        if (winner != "IN_PROGRESS") {
+            endGame(winner)
+        } else if (!isPlayerTurn && opponentType == "Computer") {
+            computerTurn()
+        } else {
+            updateStatusText()
+            isGameActive = true
+        }
+    }
+
+    private fun computerTurn() {
+        statusTextView.text = "Computer is thinking..."
+        isGameActive = false
+
+        Handler(Looper.getMainLooper()).postDelayed({
+            val move = GameLogic.getComputerMove(board, difficulty)
+            if (move != -1) {
+                board[move] = GameLogic.PLAYER_O
+                val cell = gameGrid.findViewWithTag<Button>(move)
+                cell.text = GameLogic.PLAYER_O.toString()
+                cell.setTextColor(ContextCompat.getColor(this, R.color.computer_o_color))
+                isPlayerTurn = true
+                checkGameState()
+            }
+        }, 1000)
+    }
+
     private fun endGame(winner: String) {
         isGameActive = false
+        val winnerName: String
         val resultText: String
+
         when (winner) {
             "X_WINS" -> {
-                statusTextView.text = "You Win!"
-                resultText = "You"
+                resultText = if (opponentType == "Computer") "You" else "Player X"
+                winnerName = "$resultText Wins!"
             }
             "O_WINS" -> {
-                statusTextView.text = "You Lose!"
-                resultText = "Computer"
+                resultText = if (opponentType == "Computer") "Computer" else "Player O"
+                winnerName = "$resultText Wins!"
             }
             else -> {
-                statusTextView.text = "It's a Tie!"
                 resultText = "Draw"
+                winnerName = "It's a Tie!"
             }
         }
+
+        statusTextView.text = winnerName
         playAgainButton.visibility = View.VISIBLE
         backToHomeButton.visibility = View.VISIBLE
-
-        // ### NEW: SAVE THE GAME RECORD ###
         saveGameRecord(resultText)
     }
 
-    // ### NEW FUNCTIONS FOR SAVING/LOADING ###
+    private fun resetGame() {
+        board = Array(9) { ' ' }
+        isGameActive = true
+        isPlayerTurn = true
+        updateStatusText()
+        playAgainButton.visibility = View.GONE
+        backToHomeButton.visibility = View.GONE
+        for (i in 0 until gameGrid.childCount) {
+            (gameGrid.getChildAt(i) as Button).text = ""
+        }
+    }
+
+    private fun updateStatusText() {
+        statusTextView.text = if (isPlayerTurn) "Player X's Turn" else "Player O's Turn"
+    }
+
     private fun saveGameRecord(winner: String) {
         val sdf = SimpleDateFormat("MMM dd, yyyy 'at' hh:mm a", Locale.getDefault())
         val timestamp = sdf.format(Date())
@@ -103,12 +185,12 @@ class GameActivity : AppCompatActivity() {
         val record = GameRecord(
             timestamp = timestamp,
             winner = winner,
-            difficulty = difficulty,
-            opponent = "Computer" // Hardcoded for now
+            difficulty = if (opponentType == "Computer") difficulty else "N/A",
+            opponent = opponentType
         )
 
         val records = loadGameRecords().toMutableList()
-        records.add(0, record) // Add new record to the top of the list
+        records.add(0, record)
 
         val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)
         val editor = sharedPrefs.edit()
@@ -126,80 +208,11 @@ class GameActivity : AppCompatActivity() {
         return gson.fromJson(json, type) ?: emptyList()
     }
 
-    // ... (All your other functions: resetGame, computerTurn, etc. remain unchanged)
     private fun handleBackButtonPress() {
-        if (isGameActive) {
-            exitDialog.visibility = View.VISIBLE
-        } else {
-            finish()
-        }
+        if (isGameActive) { exitDialog.visibility = View.VISIBLE } else { finish() }
     }
     private fun handleResetButtonPress() {
-        if (isGameActive) {
-            resetDialog.visibility = View.VISIBLE
-        } else {
-            resetGame()
-        }
-    }
-    private fun setupDialogListeners() {
-        dialogButtonYes.setOnClickListener { finish() }
-        dialogButtonNo.setOnClickListener { exitDialog.visibility = View.GONE }
-        resetDialogButtonYes.setOnClickListener {
-            resetGame()
-            resetDialog.visibility = View.GONE
-        }
-        resetDialogButtonNo.setOnClickListener {
-            resetDialog.visibility = View.GONE
-        }
-    }
-    private fun resetGame() {
-        board = Array(9) { ' ' }
-        isGameActive = true
-        isPlayerTurn = true
-        statusTextView.text = "Your Turn"
-        playAgainButton.visibility = View.GONE
-        backToHomeButton.visibility = View.GONE
-        for (i in 0 until gameGrid.childCount) {
-            (gameGrid.getChildAt(i) as Button).text = ""
-        }
-    }
-    private fun onCellClicked(view: View) {
-        if (!isGameActive || !isPlayerTurn) return
-        val cell = view as Button
-        val tag = cell.tag as Int
-        if (board[tag] == ' ') {
-            board[tag] = GameLogic.PLAYER_X
-            cell.text = GameLogic.PLAYER_X.toString()
-            cell.setTextColor(ContextCompat.getColor(this, R.color.button_background))
-            isPlayerTurn = false
-            checkGameState()
-        }
-    }
-    private fun checkGameState() {
-        val winner = GameLogic.checkWinner(board)
-        if (winner != "IN_PROGRESS") {
-            endGame(winner)
-        } else if (!isPlayerTurn) {
-            computerTurn()
-        } else {
-            statusTextView.text = "Your Turn"
-            isGameActive = true
-        }
-    }
-    private fun computerTurn() {
-        statusTextView.text = "Computer is thinking..."
-        isGameActive = false
-        Handler(Looper.getMainLooper()).postDelayed({
-            val move = GameLogic.getComputerMove(board, difficulty)
-            if (move != -1) {
-                board[move] = GameLogic.PLAYER_O
-                val cell = gameGrid.findViewWithTag<Button>(move)
-                cell.text = GameLogic.PLAYER_O.toString()
-                cell.setTextColor(ContextCompat.getColor(this, R.color.computer_o_color))
-                isPlayerTurn = true
-                checkGameState()
-            }
-        }, 1000)
+        if (isGameActive) { resetDialog.visibility = View.VISIBLE } else { resetGame() }
     }
     private fun createBoard() {
         for (i in 0..8) {

@@ -8,8 +8,6 @@ object GameLogic {
     const val PLAYER_O = 'O'
     private const val EMPTY_CELL = ' '
 
-    // --- Public Functions ---
-
     fun getComputerMove(board: Array<Char>, difficulty: String): Int {
         return when (difficulty) {
             "Easy" -> getRandomMove(board)
@@ -18,13 +16,7 @@ object GameLogic {
             else -> getRandomMove(board)
         }
     }
-
-    /**
-     * Checks the state of the game.
-     * REMEMBER: The player who makes a line of 3 LOSES.
-     */
     fun checkWinner(board: Array<Char>): String {
-        // Check all 8 winning lines
         for (i in 0..7) {
             val line = when (i) {
                 0 -> "${board[0]}${board[1]}${board[2]}"
@@ -38,9 +30,8 @@ object GameLogic {
                 else -> ""
             }
 
-            // Misère Rule: If a player completes a line, the OTHER player wins.
-            if (line == "XXX") return "O_WINS" // Player X made a line, so O wins
-            if (line == "OOO") return "X_WINS" // Player O made a line, so X wins
+            if (line == "XXX") return "O_WINS"
+            if (line == "OOO") return "X_WINS"
         }
 
         if (board.contains(EMPTY_CELL)) {
@@ -50,8 +41,6 @@ object GameLogic {
         return "DRAW"
     }
 
-
-    // --- AI Logic (Minimax with Alpha-Beta Pruning) ---
 
     private fun getRandomMove(board: Array<Char>): Int {
         val availableMoves = board.indices.filter { board[it] == EMPTY_CELL }
@@ -64,9 +53,9 @@ object GameLogic {
 
         for (i in board.indices) {
             if (board[i] == EMPTY_CELL) {
-                board[i] = PLAYER_O // Make the move
+                board[i] = PLAYER_O
                 val moveVal = minimax(board, 0, false, Int.MIN_VALUE, Int.MAX_VALUE)
-                board[i] = EMPTY_CELL // Undo the move
+                board[i] = EMPTY_CELL
 
                 if (moveVal > bestVal) {
                     bestMove = i
@@ -80,14 +69,14 @@ object GameLogic {
     private fun minimax(board: Array<Char>, depth: Int, isMax: Boolean, alpha: Int, beta: Int): Int {
         val score = evaluate(board)
 
-        if (score == 10) return score - depth // Computer (O) loses
-        if (score == -10) return score + depth // Player (X) loses
-        if (!board.contains(EMPTY_CELL)) return 0 // Draw
+        if (score == 10) return score - depth
+        if (score == -10) return score + depth
+        if (!board.contains(EMPTY_CELL)) return 0
 
         var currentAlpha = alpha
         var currentBeta = beta
 
-        if (isMax) { // Maximizer's move (Computer 'O')
+        if (isMax) {
             var best = Int.MIN_VALUE
             for (i in board.indices) {
                 if (board[i] == EMPTY_CELL) {
@@ -99,7 +88,7 @@ object GameLogic {
                 }
             }
             return best
-        } else { // Minimizer's move (Player 'X')
+        } else {
             var best = Int.MAX_VALUE
             for (i in board.indices) {
                 if (board[i] == EMPTY_CELL) {
@@ -107,7 +96,7 @@ object GameLogic {
                     best = minOf(best, minimax(board, depth + 1, !isMax, currentAlpha, currentBeta))
                     board[i] = EMPTY_CELL
                     currentBeta = minOf(currentBeta, best)
-                    if (currentBeta <= currentAlpha) break // Pruning
+                    if (currentBeta <= currentAlpha) break
                 }
             }
             return best
@@ -115,7 +104,6 @@ object GameLogic {
     }
 
     private fun evaluate(board: Array<Char>): Int {
-        // Same logic as checkWinner but returns scores
         for (i in 0..7) {
             val line = when (i) {
                 0 -> "${board[0]}${board[1]}${board[2]}"
@@ -128,12 +116,9 @@ object GameLogic {
                 7 -> "${board[2]}${board[4]}${board[6]}"
                 else -> ""
             }
-            // Misère Rule Scoring:
-            // If computer (O) makes a line, it's a loss for computer. Return a bad score.
             if (line == "OOO") return -10
-            // If player (X) makes a line, it's a win for computer. Return a good score.
             if (line == "XXX") return 10
         }
-        return 0 // No winner yet
+        return 0
     }
 }
