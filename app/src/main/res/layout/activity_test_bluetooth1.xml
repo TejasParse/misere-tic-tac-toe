@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical" android:padding="16dp"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+
+    <Button
+        android:id="@+id/btnEnable"
+        android:text="Enable Bluetooth"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+    <Button
+        android:id="@+id/btnDiscover"
+        android:text="Scan / Discover"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/tvPaired"
+        android:text="Paired Devices"
+        android:textStyle="bold"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+    <ListView
+        android:id="@+id/listDevices"
+        android:layout_width="match_parent" android:layout_height="150dp" />
+
+    <EditText
+        android:id="@+id/etMessage"
+        android:hint="Type message or alert JSON"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+    <Button
+        android:id="@+id/btnSend"
+        android:text="Send"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/tvLog"
+        android:text="Log"
+        android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:paddingTop="8dp" />
+</LinearLayout>
