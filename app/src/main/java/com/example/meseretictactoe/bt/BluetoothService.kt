@@ -4,10 +4,11 @@ import android.bluetooth.*
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import java.io.IOException
 import java.util.UUID
 
-class BluetoothService(private val context: Context, private val listener: Listener) {
+class BluetoothService(private val context: Context) {
 
     interface Listener {
         fun onLog(msg: String)
@@ -16,36 +17,69 @@ class BluetoothService(private val context: Context, private val listener: Liste
         fun onMessageReceived(text: String)
     }
 
-    // Standard SPP UUID — same on both devices
+    @Volatile private var listener: Listener? = null
+    fun attachListener(l: Listener) {
+        listener = l
+        Log.i("LISTENER", "Attached listener" + l.toString())
+    }
+    fun detachListener() {
+        listener = null
+        Log.i("LISTENER", "Detached!!!")
+    }
+
+    private fun notifyLog(msg: String) { main.post { listener?.onLog(msg) } }
+    private fun notifyConnected(name: String) { main.post { listener?.onConnected(name) } }
+    private fun notifyDisconnected() { main.post { listener?.onDisconnected() } }
+    private fun notifyRx(text: String) { main.post { listener?.onMessageReceived(text) } }
+
+    // ==== existing fields (unchanged) ====
     private val APP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val APP_NAME = "BtMini"
-
     private val adapter: BluetoothAdapter? =
         (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-
     private var acceptThread: AcceptThread? = null
     private var connectThread: ConnectThread? = null
     private var connectedThread: ConnectedThread? = null
+    val isConnected: Boolean get() = connectedThread != null
 
     private val main = Handler(Looper.getMainLooper())
+
+    enum class Role { SERVER, CLIENT }
+
+    @Volatile private var role: Role? = null
+    val currentRole: Role? get() = role
 
     fun startServer() {
         if (acceptThread != null) return
         acceptThread = AcceptThread().also { it.start() }
-        log("Server: listening…")
+        notifyLog("Server: listening…")
     }
 
     fun connect(device: BluetoothDevice) {
         stopClient()
+        role = Role.CLIENT
         connectThread = ConnectThread(device).also { it.start() }
-        log("Client: connecting to ${device.name ?: device.address}…")
+        notifyLog("Client: connecting to ${device.name ?: device.address}…")
     }
 
-    fun send(text: String) {
-        connectedThread?.write((text + "\n").toByteArray())
+    fun send(text: String): Boolean {
+        val t = connectedThread
+        Log.i("What is happening?", t.toString())
+        if (t == null) {
+            notifyLog("Send dropped: no active connection")
+            return false
+        }
+        return try {
+            t.write((text + "\n").toByteArray())
+            true
+        } catch (e: IOException) {
+            notifyLog("Send error (write threw): ${e.message}")
+            false
+        }
     }
 
     fun stopAll() {
+        role = null
         acceptThread?.cancel(); acceptThread = null
         connectThread?.cancel(); connectThread = null
         connectedThread?.cancel(); connectedThread = null
@@ -55,7 +89,7 @@ class BluetoothService(private val context: Context, private val listener: Liste
         val deviceName = socket.remoteDevice?.name ?: "Unknown"
         connectedThread?.cancel()
         connectedThread = ConnectedThread(socket).also { it.start() }
-        main.post { listener.onConnected(deviceName) }
+        notifyConnected(deviceName)
     }
 
     private fun stopClient() {
@@ -71,7 +105,8 @@ class BluetoothService(private val context: Context, private val listener: Liste
             while (true) {
                 val socket = try { server?.accept() } catch (_: IOException) { null }
                 if (socket != null) {
-                    log("Server: accepted from ${socket.remoteDevice.address}")
+                    role = Role.SERVER
+                    notifyLog("Server: accepted from ${socket.remoteDevice.address}")
                     try { server?.close() } catch (_: IOException) {}
                     manageConnection(socket)
                     break
@@ -90,10 +125,10 @@ class BluetoothService(private val context: Context, private val listener: Liste
             adapter?.cancelDiscovery()
             try {
                 client?.connect()
-                log("Client: connected")
+                notifyLog("Client: connected")
                 client?.let { manageConnection(it) }
             } catch (e: IOException) {
-                log("Client: connect failed: ${e.message}")
+                notifyLog("Client: connect failed: ${e.message}")
                 try { client?.close() } catch (_: IOException) {}
             }
         }
@@ -106,20 +141,29 @@ class BluetoothService(private val context: Context, private val listener: Liste
         private val buffer = ByteArray(1024)
 
         override fun run() {
+            notifyLog("I/O: read loop started")
             while (true) {
                 val bytes = try { inStream.read(buffer) } catch (_: IOException) { -1 }
                 if (bytes == -1) break
                 val text = buffer.copyOf(bytes).decodeToString().trim()
-                if (text.isNotEmpty()) main.post { listener.onMessageReceived(text) }
+                if (text.isNotEmpty()) notifyRx(text)
             }
-            main.post { listener.onDisconnected() }
+            notifyLog("I/O: read loop ended")
+            notifyDisconnected()
         }
 
         fun write(bytes: ByteArray) {
-            try { outStream.write(bytes) } catch (e: IOException) { log("Send error: ${e.message}") }
+            try {
+                outStream.write(bytes)
+                outStream.flush()
+                notifyLog("I/O: wrote ${bytes.size} byte(s)")
+            } catch (e: IOException) {
+                notifyLog("Send error: ${e.message}")
+                Log.i("What is happening?", "Failed writing I/O Bytes")
+            }
+
         }
+
         fun cancel() { try { socket.close() } catch (_: IOException) {} }
     }
-
-    private fun log(msg: String) = main.post { listener.onLog(msg) }
 }

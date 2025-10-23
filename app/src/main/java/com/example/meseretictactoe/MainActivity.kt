@@ -60,13 +60,14 @@ class MainActivity : AppCompatActivity() {
 
         onDeviceButton.setOnClickListener {
             val intent = Intent(this, GameActivity::class.java)
-            intent.putExtra("OPPONENT_TYPE", "Friend")
+            intent.putExtra("OPPONENT_TYPE", "Friend_Same_Device")
             startActivity(intent)
             opponentChoiceDialog.visibility = View.GONE
         }
 
         twoDeviceButton.setOnClickListener {
-            Toast.makeText(this, "Two Device Play is not available yet", Toast.LENGTH_SHORT).show()
+            val intent = Intent(this, BluetoothConnectActivity::class.java)
+            startActivity(intent)
             opponentChoiceDialog.visibility = View.GONE
         }
 
