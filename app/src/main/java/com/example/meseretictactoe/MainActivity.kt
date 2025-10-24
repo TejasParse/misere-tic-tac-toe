@@ -10,10 +10,11 @@ import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.constraintlayout.widget.ConstraintLayout
+import com.example.meseretictactoe.R // Ensure R is imported if needed
+import android.util.Log
 class MainActivity : AppCompatActivity() {
 
     private lateinit var difficultyTextView: TextView
-
     private lateinit var opponentChoiceDialog: ConstraintLayout
     private lateinit var onDeviceButton: Button
     private lateinit var twoDeviceButton: Button
@@ -60,15 +61,19 @@ class MainActivity : AppCompatActivity() {
 
         onDeviceButton.setOnClickListener {
             val intent = Intent(this, GameActivity::class.java)
-            intent.putExtra("OPPONENT_TYPE", "Friend")
+            intent.putExtra("OPPONENT_TYPE", "Friend_OnDevice")
             startActivity(intent)
             opponentChoiceDialog.visibility = View.GONE
         }
 
+        // ### START OF CHANGE ###
         twoDeviceButton.setOnClickListener {
-            Toast.makeText(this, "Two Device Play is not available yet", Toast.LENGTH_SHORT).show()
+            // Launch the new Bluetooth Lobby
+            val intent = Intent(this, BluetoothLobbyActivity::class.java)
+            startActivity(intent)
             opponentChoiceDialog.visibility = View.GONE
         }
+        // ### END OF CHANGE ###
 
         closeChoiceDialogButton.setOnClickListener {
             opponentChoiceDialog.visibility = View.GONE
@@ -83,6 +88,11 @@ class MainActivity : AppCompatActivity() {
     private fun loadDifficulty() {
         val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)
         val difficulty = sharedPrefs.getString("DIFFICULTY_LEVEL", "Easy")
-        difficultyTextView.text = "Difficulty: $difficulty"
+        // Check if difficultyTextView was initialized (it should be)
+        if (::difficultyTextView.isInitialized) {
+            difficultyTextView.text = "Difficulty: $difficulty"
+        } else {
+            Log.e("MainActivity", "difficultyTextView not initialized in loadDifficulty")
+        }
     }
 }

@@ -1,10 +1,12 @@
 package com.example.meseretictactoe
 
 import android.content.Context
+import android.graphics.Color // Import Color
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -214,14 +216,38 @@ class GameActivity : AppCompatActivity() {
     private fun handleResetButtonPress() {
         if (isGameActive) { resetDialog.visibility = View.VISIBLE } else { resetGame() }
     }
+
+    // ### START OF UPDATED createBoard FUNCTION ###
     private fun createBoard() {
+        // Define the margin size (e.g., 2dp)
+        val margin = (2 * resources.displayMetrics.density).toInt()
+
         for (i in 0..8) {
             val cell = Button(this)
-            cell.layoutParams = ViewGroup.LayoutParams(250, 250)
+
+            // Use GridLayout.LayoutParams
+            val params = GridLayout.LayoutParams()
+            params.rowSpec = GridLayout.spec(i / 3, 1f) // row, weight 1
+            params.columnSpec = GridLayout.spec(i % 3, 1f) // col, weight 1
+            params.width = 0  // 0 width to respect weight
+            params.height = 0 // 0 height to respect weight
+            // Apply margin to all sides EXCEPT for edges touching the GridLayout border
+            // (This creates the internal grid lines)
+            val topMargin = if (i / 3 == 0) margin else 0 // No top margin for first row
+            val leftMargin = if (i % 3 == 0) margin else 0 // No left margin for first column
+            params.setMargins(leftMargin, topMargin, margin, margin) // Apply margins
+
+            cell.layoutParams = params
+
             cell.tag = i
             cell.textSize = 40f
+            cell.setBackgroundColor(Color.WHITE) // Set background to white
             cell.setOnClickListener { onCellClicked(it) }
+            // Remove foreground ripple (optional, but cleaner for white bg)
+            cell.foreground = null
+
             gameGrid.addView(cell)
         }
     }
+    // ### END OF UPDATED createBoard FUNCTION ###
 }

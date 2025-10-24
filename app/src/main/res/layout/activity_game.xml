@@ -24,12 +24,13 @@
 
     <GridLayout
         android:id="@+id/gameGrid"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         android:layout_marginTop="32dp"
-        android:background="@drawable/tic_tac_toe_grid_bg"
+        android:background="@android:color/black" 
         android:columnCount="3"
         android:rowCount="3"
+        app:layout_constraintDimensionRatio="1:1"
         app:layout_constraintBottom_toTopOf="@+id/playAgainButton"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
