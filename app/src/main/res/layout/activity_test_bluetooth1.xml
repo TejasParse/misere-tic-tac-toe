@@ -8,42 +8,33 @@
         android:text="Enable Bluetooth"
         android:layout_width="match_parent" android:layout_height="wrap_content" />
 
-    <LinearLayout
-        android:orientation="horizontal"
+    <Button
+        android:id="@+id/btnHost"
+        android:text="Host"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:weightSum="2" android:paddingTop="8dp">
+        android:layout_marginTop="8dp"/>
 
-        <Button
-            android:id="@+id/btnDiscover"
-            android:text="Scan / Discover"
-            android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" />
+    <Button
+        android:id="@+id/btnConnect"
+        android:text="Connect to Host"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"/>
 
-        <Button
-            android:id="@+id/btnDiscoverable"
-            android:text="Make Discoverable"
-            android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" />
-    </LinearLayout>
+    <Button
+        android:id="@+id/btnReset"
+        android:text="Reset"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"/>
 
     <ListView
         android:id="@+id/listDevices"
-        android:layout_width="match_parent" android:layout_height="160dp"
-        android:dividerHeight="1dp" android:paddingTop="8dp" />
-
-    <EditText
-        android:id="@+id/etMessage"
-        android:hint="Type message (optional)"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
-
-    <Button
-        android:id="@+id/btnSend"
-        android:text="Send"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
+        android:layout_width="match_parent" android:layout_height="200dp"
+        android:dividerHeight="1dp" android:layout_marginTop="8dp" />
 
     <TextView
         android:id="@+id/tvLog"
         android:text="Log…"
         android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:paddingTop="8dp" />
+        android:layout_weight="1" android:layout_marginTop="8dp" />
 </LinearLayout>

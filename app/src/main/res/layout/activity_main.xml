@@ -157,22 +157,11 @@
         android:id="@+id/settingsButton"
         android:layout_width="48dp"
         android:layout_height="48dp"
+        android:layout_marginTop="12dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/settings_button_description"
         android:src="@drawable/ic_settings"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:tint="@color/game_text_and_icons" />
-
-    <ImageButton
-        android:id="@+id/historyButton"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_marginEnd="8dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/history_button_description"
-        android:src="@drawable/ic_history"
-        app:layout_constraintEnd_toStartOf="@+id/settingsButton"
         app:layout_constraintTop_toTopOf="parent"
         app:tint="@color/game_text_and_icons" />
 
@@ -185,7 +174,21 @@
         app:layout_constraintBottom_toBottomOf="@+id/historyButton"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="@+id/historyButton"
+        app:layout_constraintVertical_bias="0.538"
         tools:text="Difficulty: Easy" />
+
+    <ImageButton
+        android:id="@+id/historyButton"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="8dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/history_button_description"
+        android:src="@drawable/ic_history"
+        app:layout_constraintEnd_toStartOf="@+id/settingsButton"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="@color/game_text_and_icons" />
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/opponentChoiceDialog"

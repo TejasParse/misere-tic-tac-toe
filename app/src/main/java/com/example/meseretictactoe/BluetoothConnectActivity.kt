@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -16,20 +18,18 @@ import androidx.core.app.ActivityCompat
 import com.example.meseretictactoe.bt.BtKeeper
 import com.example.meseretictactoe.bt.BluetoothService
 import com.example.meseretictactoe.bt.BtDiscoveryReceiver
-import android.os.Handler
-import android.os.Looper
-
 
 class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener {
 
     // UI
     private lateinit var btnEnable: Button
-    private lateinit var btnDiscover: Button
-    private lateinit var btnDiscoverable: Button
-    private lateinit var btnSend: Button
-    private lateinit var list: ListView
-    private lateinit var etMessage: EditText
+    private lateinit var btnHost: Button
+    private lateinit var btnConnect: Button
+    private lateinit var listDevices: ListView
     private lateinit var tvLog: TextView
+    private lateinit var btnReset: Button
+
+
 
     // BT
     private lateinit var btService: BluetoothService
@@ -41,7 +41,7 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
     }
 
-    // Launchers
+    // Activity result launchers
     private val enableBt = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { /* no-op */ }
@@ -60,76 +60,94 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
             arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
     }
+
     private val reqPerms = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { /* no-op */ }
 
-    // ---------------- Activity lifecycle ----------------
+    // ---------------- lifecycle ----------------
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Create a simple layout named activity_bluetooth_connect with matching IDs (see note below)
         setContentView(R.layout.activity_test_bluetooth1)
 
         // Views
         btnEnable = findViewById(R.id.btnEnable)
-        btnDiscover = findViewById(R.id.btnDiscover)
-        btnDiscoverable = findViewById(R.id.btnDiscoverable)
-        btnSend = findViewById(R.id.btnSend)
-        list = findViewById(R.id.listDevices)
-        etMessage = findViewById(R.id.etMessage)
+        btnHost = findViewById(R.id.btnHost)
+        btnConnect = findViewById(R.id.btnConnect)
+        listDevices = findViewById(R.id.listDevices)
         tvLog = findViewById(R.id.tvLog)
+        btnReset = findViewById(R.id.btnReset)
 
-        // Service (process-wide)
-        btService = BtKeeper.service(this)
-        btService.startServer() // safe if called more than once
+        // Service (process-wide singleton)
+        btService = BtKeeper.service(this) // persists across screens
+        // Do NOT start server automatically; user taps "Host" to listen
 
         // List
         devicesAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
-        list.adapter = devicesAdapter
+        listDevices.adapter = devicesAdapter
 
         // Clicks
         btnEnable.setOnClickListener { ensureBluetoothOn() }
-        btnDiscover.setOnClickListener { discoverAndShow() }
-        btnDiscoverable.setOnClickListener { requestDiscoverable() }
-        btnSend.setOnClickListener { btService.send(etMessage.text.toString()) }
-        list.setOnItemClickListener { _, _, position, _ ->
+
+        btnHost.setOnClickListener {
+            ensureBluetoothOn()
+            // Optional: make this device discoverable for easier pairing the first time
+            val intent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+                .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120)
+            makeDiscoverable.launch(intent)
+
+            btService.startServer()
+            toast("Hosting… waiting for a client")
+            appendLog("Server: listening…")
+        }
+
+        btnConnect.setOnClickListener {
+            ensureBluetoothOn()
+            discoverAndShow()
+        }
+
+        listDevices.setOnItemClickListener { _, _, position, _ ->
             connectTo(discovered[position])
+        }
+
+        btnReset.setOnClickListener {
+            // Stop any active listening or connection threads
+            btService.stopAll()
+
+            // Clear the log TextView
+            tvLog.text = ""
+
+            // Also cancel discovery if it’s still running
+            stopDiscovery()
+
+            toast("Bluetooth reset — stopped all connections and cleared logs")
         }
     }
 
     override fun onStart() {
         super.onStart()
-        btService.attachListener(this)
+        btService.attachListener(this) // THIS screen owns callbacks while visible
     }
 
     override fun onStop() {
         super.onStop()
-//        btService.detachListener()
+//        btService.detachListener()     // avoid stale refs / races
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        stopDiscovery() // Do NOT stop the BluetoothService here; we want to persist the socket
+        stopDiscovery()                // don’t tear down the socket here
     }
 
-    // ---------------- Bluetooth helpers ----------------
+    // ---------------- helpers ----------------
 
     private fun ensureBluetoothOn() {
         if (!btAdapter.isEnabled) {
             val intent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
             enableBt.launch(intent)
-        } else {
-            toast("Bluetooth already ON")
         }
         reqPerms.launch(neededPerms)
-    }
-
-    private fun requestDiscoverable() {
-        val intent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).apply {
-            putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120)
-        }
-        makeDiscoverable.launch(intent)
     }
 
     @SuppressLint("MissingPermission")
@@ -139,13 +157,13 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         discovered.clear()
         devicesAdapter.clear()
 
-        // Show paired/bonded first
+        // Show paired devices first
         btAdapter.bondedDevices.orEmpty().forEach { d ->
             discovered.add(d)
             devicesAdapter.add("PAIRED: ${d.name} (${d.address})")
         }
 
-        // Set up receiver, then start discovery
+        // Listen for new devices
         stopDiscovery()
         discoveryReceiver = BtDiscoveryReceiver(
             onFound = { d ->
@@ -159,7 +177,7 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
 
         if (btAdapter.isDiscovering) btAdapter.cancelDiscovery()
         if (btAdapter.startDiscovery()) {
-            toast("Discovering…")
+            toast("Scanning for hosts…")
         } else {
             toast("Could not start discovery")
         }
@@ -175,16 +193,20 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
     @SuppressLint("MissingPermission")
     private fun connectTo(device: BluetoothDevice) {
         if (!hasBtPerms()) { reqPerms.launch(neededPerms); return }
-        stopDiscovery() // connecting while discovering is flaky on some OEMs
-        btService.connect(device)
+        stopDiscovery()                // connecting while discovering is flaky
+        btService.connect(device)      // client role set inside service
+        appendLog("Client: connecting to ${device.name ?: device.address}…")
     }
 
     private fun hasBtPerms(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
-                    ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+            ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
+                    PackageManager.PERMISSION_GRANTED &&
+                    ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) ==
+                    PackageManager.PERMISSION_GRANTED
         } else {
-            ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
         }
     }
 
@@ -195,14 +217,17 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
     override fun onConnected(deviceName: String) {
         appendLog("Connected to $deviceName")
 
-        Toast.makeText(this, "Connected to $deviceName", Toast.LENGTH_SHORT).show()
-        val intent = Intent(this, GameActivityRemote::class.java)
+        // Map roles to symbols: client (the tapper) = O, host (listener) = X
         val role = btService.currentRole
-        val mySymbol = if (role == BluetoothService.Role.CLIENT) "X" else "0"
-        intent.putExtra("PLAYER_SYMBOL", mySymbol)
-        btService.detachListener()
-        startActivity(intent)
+        val mySymbol = if (role == BluetoothService.Role.CLIENT) "O" else "X"
 
+        // Handoff: release listener here to avoid routing messages to the lobby during transition
+        btService.detachListener()
+
+        // Switch screens immediately (no delay needed now)
+        val intent = Intent(this, GameActivityRemote::class.java)
+            .putExtra("PLAYER_SYMBOL", mySymbol)
+        startActivity(intent)
     }
 
     override fun onDisconnected() {
@@ -213,14 +238,11 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
     }
 
     override fun onMessageReceived(text: String) {
-        appendLog("RX: $text")
-        // Optional: react to alerts
-        if (text.contains("\"alert\"", ignoreCase = true)) {
-            runOnUiThread { Toast.makeText(this, "ALERT: $text", Toast.LENGTH_LONG).show() }
-        }
+        appendLog("RX: $text") // still visible if someone messages in lobby
     }
 
-    // ---------------- UI helpers ----------------
+    // ---------------- UI utils ----------------
+
     private fun appendLog(s: String) = runOnUiThread { tvLog.append("• $s\n") }
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 }

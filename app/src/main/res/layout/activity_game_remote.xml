@@ -76,6 +76,8 @@
         android:id="@+id/backButton"
         android:layout_width="48dp"
         android:layout_height="48dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="24dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="Back to menu"
         android:src="@drawable/ic_back"
@@ -83,17 +85,19 @@
         app:layout_constraintTop_toTopOf="parent"
         app:tint="@color/game_text_and_icons" />
 
+
     <ImageButton
         android:id="@+id/resetButton"
         android:layout_width="48dp"
         android:layout_height="48dp"
+        android:layout_marginTop="24dp"
+        android:layout_marginEnd="16dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="Reset Game"
         android:src="@drawable/ic_reset"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:tint="@color/game_text_and_icons" />
-
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/exitDialog"
