@@ -15,12 +15,12 @@
           <targets>
             <Target type="DEFAULT_BOOT">
               <handle>
-                <DeviceId pluginId="PhysicalDevice" identifier="serial=R5CRA1T92AX" />
+                <DeviceId pluginId="LocalEmulator" identifier="path=/Users/vedangavaghade/.android/avd/Medium_Phone.avd" />
               </handle>
             </Target>
             <Target type="DEFAULT_BOOT">
               <handle>
-                <DeviceId pluginId="PhysicalDevice" identifier="serial=RZ8RC1MDJCF" />
+                <DeviceId pluginId="LocalEmulator" identifier="path=/Users/vedangavaghade/.android/avd/Pixel_8_Pro.avd" />
               </handle>
             </Target>
           </targets>
