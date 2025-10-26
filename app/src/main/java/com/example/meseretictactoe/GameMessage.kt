@@ -1,6 +1,4 @@
 package com.example.meseretictactoe
-
-// Using mutable lists (Array<Array<String>>) to match the JSON.
 data class GameMessage(
     var gameState: GameState,
     var metadata: MetaData
@@ -8,14 +6,13 @@ data class GameMessage(
 
 data class GameState(
     var board: Array<Array<String>>,
-    var turn: Int, // Changed to Int for easier incrementing
-    var winner: String, // Keep as String (" " or player ID/MAC or "X" / "O")
+    var turn: Int,
+    var winner: String,
     var draw: Boolean,
     var connectionEstablished: Boolean,
     var reset: Boolean,
-    var firstPlayer: String = "" // ### THIS FIELD IS NEEDED ###
+    var firstPlayer: String = ""
 ) {
-    // Need contentDeepEquals for comparing Array<Array<String>>
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (javaClass != other?.javaClass) return false
@@ -26,7 +23,7 @@ data class GameState(
         if (draw != other.draw) return false
         if (connectionEstablished != other.connectionEstablished) return false
         if (reset != other.reset) return false
-        if (firstPlayer != other.firstPlayer) return false // ### Check the new field ###
+        if (firstPlayer != other.firstPlayer) return false
         return true
     }
     override fun hashCode(): Int {
@@ -36,29 +33,27 @@ data class GameState(
         result = 31 * result + draw.hashCode()
         result = 31 * result + connectionEstablished.hashCode()
         result = 31 * result + reset.hashCode()
-        result = 31 * result + firstPlayer.hashCode() // ### Include the new field ###
+        result = 31 * result + firstPlayer.hashCode()
         return result
     }
 }
 
-// MetaData, PlayerChoice, MiniGame remain the same
 data class MetaData(
     var choices: List<PlayerChoice>,
     var miniGame: MiniGame
 )
 
 data class PlayerChoice(
-    val id: String, // "player1" or "player2"
-    var name: String // Device MAC Address or Name
+    val id: String,
+    var name: String
 )
 
 data class MiniGame(
-    var player1Choice: String, // Will store MAC Address of who chose first
-    var player2Choice: String // Keep as per spec, might be useful later
+    var player1Choice: String,
+    var player2Choice: String
 )
 
 
-// Updated helper function
 fun createInitialBluetoothMessage(): GameMessage {
     val board = arrayOf(
         arrayOf(" ", " ", " "),
@@ -72,7 +67,7 @@ fun createInitialBluetoothMessage(): GameMessage {
         draw = false,
         connectionEstablished = false,
         reset = false,
-        firstPlayer = "" // Initialize as empty
+        firstPlayer = ""
     )
     val metadata = MetaData(
         choices = listOf(PlayerChoice("player1", ""), PlayerChoice("player2", "")),

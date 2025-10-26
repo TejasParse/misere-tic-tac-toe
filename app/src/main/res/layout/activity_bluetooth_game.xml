@@ -39,7 +39,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/statusTextView" />
 
-    <!-- ### NEW: End Game Button Layout ### -->
     <LinearLayout
         android:id="@+id/endGameButtonsLayout"
         android:layout_width="0dp"
@@ -74,7 +73,6 @@
             android:text="Back to Home"
             android:textColor="@color/white" />
     </LinearLayout>
-    <!-- ### END OF NEW LAYOUT ### -->
 
 
     <ImageButton
@@ -100,7 +98,6 @@
         app:tint="@color/game_text_and_icons" />
 
 
-    <!-- Exit Dialog -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/exitDialog"
         android:layout_width="match_parent"
@@ -166,7 +163,6 @@
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- Reset Dialog -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/resetDialog"
         android:layout_width="match_parent"

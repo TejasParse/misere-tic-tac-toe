@@ -18,162 +18,115 @@ class BluetoothConnectionService(private var handler: Handler?) {
 
     private val TAG = "BluetoothService"
     private val APP_NAME = "MesereTicTacToe"
-    // Standard UUID for SPP (Serial Port Profile)
     private val MY_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-
     private var bluetoothAdapter: BluetoothAdapter? = BluetoothAdapter.getDefaultAdapter()
     private var acceptThread: AcceptThread? = null
     private var connectThread: ConnectThread? = null
     private var connectedThread: ConnectedThread? = null
-    @Volatile // Ensure visibility across threads
+    @Volatile
     internal var connectionState = STATE_NONE
 
     companion object {
-        // Constants describing the current connection state
-        const val STATE_NONE = 0       // We're doing nothing
-        const val STATE_LISTEN = 1     // Now listening for incoming connections (Server mode)
-        const val STATE_CONNECTING = 2 // Now initiating an outgoing connection (Client mode)
-        const val STATE_CONNECTED = 3  // Now connected to a remote device
+        const val STATE_NONE = 0
+        const val STATE_LISTEN = 1
+        const val STATE_CONNECTING = 2
+        const val STATE_CONNECTED = 3
+        const val MESSAGE_STATE_CHANGE = 1
+        const val MESSAGE_READ = 2
+        const val MESSAGE_WRITE = 3
+        const val MESSAGE_DEVICE_NAME = 4
+        const val MESSAGE_TOAST = 5
 
-        // Constants for Handler message types
-        const val MESSAGE_STATE_CHANGE = 1 // Sent when connection state changes
-        const val MESSAGE_READ = 2         // Sent when data is received
-        const val MESSAGE_WRITE = 3        // Sent when data is successfully written (Optional)
-        const val MESSAGE_DEVICE_NAME = 4  // Sent when connection established, contains device name
-        const val MESSAGE_TOAST = 5        // Sent to show short messages (e.g., errors)
-
-        // Keys for Handler message Bundle
         const val DEVICE_NAME = "device_name"
         const val TOAST = "toast"
     }
 
-    // --- Public Methods ---
-
-    /**
-     * Update the Handler that messages are sent to.
-     * @param newHandler The new handler. Can be null.
-     */
     @Synchronized
     fun updateHandler(newHandler: Handler?) {
         Log.d(TAG, "Updating handler to: ${newHandler?.javaClass?.simpleName ?: "null"}")
         handler = newHandler
     }
 
-    /**
-     * Get the current Handler.
-     */
     @Synchronized
     fun getHandler(): Handler? {
         return handler
     }
 
-
-    /**
-     * Start the service in server mode (listening for incoming connections).
-     */
     @Synchronized
     fun startServer() {
         Log.d(TAG, "startServer called")
-        // Cancel any threads trying to connect or already connected
         cancelConnectThread()
         cancelConnectedThread()
 
-        // Start the listening thread if not already running or if it has finished
         if (acceptThread == null || !acceptThread!!.isAlive) {
             if (acceptThread != null) {
                 Log.d(TAG, "startServer: Existing AcceptThread was dead, creating new one.")
             }
             acceptThread = AcceptThread()
-            acceptThread?.start() // Start the new thread
-            updateState(STATE_LISTEN) // Set state *after* creating thread
+            acceptThread?.start()
+            updateState(STATE_LISTEN)
         } else {
             Log.d(TAG, "startServer: AcceptThread already running.")
-            // If already listening, ensure state is correct
             if (connectionState != STATE_LISTEN) {
                 updateState(STATE_LISTEN)
             }
         }
     }
 
-    /**
-     * Start an attempt to connect to a specific device (client mode).
-     * @param device The BluetoothDevice to connect to.
-     */
-    @SuppressLint("MissingPermission") // Permissions checked in Lobby
+
+    @SuppressLint("MissingPermission")
     @Synchronized
     fun connectClient(device: BluetoothDevice) {
         var deviceNameForLog = "Unknown"
         try { deviceNameForLog = device.name ?: "No Name" } catch (e: SecurityException) { deviceNameForLog = "Name Hidden"}
         Log.d(TAG, "connectClient called for device: $deviceNameForLog [${device.address}]")
 
-        // Cancel any thread attempting to make a connection *right now*
         if (connectionState == STATE_CONNECTING && connectThread != null) {
             Log.d(TAG, "connectClient: Cancelling existing ConnectThread.")
             cancelConnectThread()
         }
-        // Cancel any thread currently *running* a connection
         if (connectedThread != null) {
             Log.d(TAG, "connectClient: Cancelling existing ConnectedThread.")
             cancelConnectedThread()
         }
 
-        // Start the thread to connect with the given device
         Log.d(TAG, "Creating and starting ConnectThread for ${device.address}.")
         connectThread = ConnectThread(device)
         connectThread?.start()
         updateState(STATE_CONNECTING)
     }
 
-    /**
-     * Called by AcceptThread or ConnectThread when a connection is successful.
-     * Starts the ConnectedThread to handle data transfer.
-     * @param socket The BluetoothSocket on which the connection was made.
-     * @param device The BluetoothDevice that has been connected.
-     */
-    @SuppressLint("MissingPermission") // Permissions checked in Lobby/before call
+    @SuppressLint("MissingPermission")
     @Synchronized
     private fun handleConnectedSocket(socket: BluetoothSocket, device: BluetoothDevice) {
         var deviceNameForLog = "Unknown"
         try { deviceNameForLog = device.name ?: "No Name" } catch (e: SecurityException) { deviceNameForLog = "Name Hidden"}
         Log.i(TAG, "handleConnectedSocket: Connection established with $deviceNameForLog [${device.address}]")
 
-        // Cancel the thread that completed the connection (ConnectThread)
         cancelConnectThread()
-        // Cancel any *other* thread currently running a connection (should be null)
         cancelConnectedThread()
-        // Cancel the accept thread so we don't listen for more connections
         cancelAcceptThread()
 
-        // Start the thread to manage the connection and perform transmissions
         Log.d(TAG, "handleConnectedSocket: Starting ConnectedThread.")
         connectedThread = ConnectedThread(socket)
-        connectedThread?.start() // This will start the read loop
+        connectedThread?.start()
 
-        // Send the name of the connected device back to the UI Activity's Handler
         sendDeviceNameToHandler(device)
 
-        // Update state *after* everything is set up
         updateState(STATE_CONNECTED)
         Log.i(TAG, "handleConnectedSocket: Service state set to CONNECTED.")
     }
 
-    /**
-     * Stop all Bluetooth threads (Accept, Connect, Connected).
-     */
     @Synchronized
     fun stop() {
         Log.d(TAG, "stop() called")
         cancelConnectThread()
         cancelConnectedThread()
-        cancelAcceptThread() // This will close the server socket
+        cancelAcceptThread()
         updateState(STATE_NONE)
         Log.d(TAG, "stop(): All threads cancelled, state set to NONE.")
     }
 
-    /**
-     * Write data to the ConnectedThread in an unsynchronized manner.
-     * @param out The bytes to write.
-     */
     fun write(out: ByteArray) {
         val r: ConnectedThread?
         synchronized(this) {
@@ -186,10 +139,7 @@ class BluetoothConnectionService(private var handler: Handler?) {
         r?.write(out)
     }
 
-    /**
-     * Convenience method to send a GameMessage object as JSON.
-     * @param message The GameMessage object to send.
-     */
+
     fun sendGameMessage(message: GameMessage) {
         val currentStateSnapshot = connectionState
         if (currentStateSnapshot != STATE_CONNECTED) {
@@ -220,9 +170,6 @@ class BluetoothConnectionService(private var handler: Handler?) {
         }
     }
 
-
-    // --- Private Helper Methods ---
-
     @Synchronized
     private fun updateState(newState: Int) {
         val oldState = connectionState
@@ -232,7 +179,7 @@ class BluetoothConnectionService(private var handler: Handler?) {
         handler?.obtainMessage(MESSAGE_STATE_CHANGE, newState, oldState)?.sendToTarget()
     }
 
-    @SuppressLint("MissingPermission") // Permissions checked before connect/accept
+    @SuppressLint("MissingPermission")
     private fun sendDeviceNameToHandler(device: BluetoothDevice) {
         var deviceName = "Unknown Device"
         try {
@@ -260,14 +207,14 @@ class BluetoothConnectionService(private var handler: Handler?) {
         Log.e(TAG, "connectionFailed()")
         sendToastToHandler("Unable to connect to device")
         updateState(STATE_NONE)
-        this.startServer() // Restart listening
+        this.startServer()
     }
 
     private fun connectionLost() {
         Log.e(TAG, "connectionLost()")
         sendToastToHandler("Device connection was lost")
         updateState(STATE_NONE)
-        this.startServer() // Restart listening
+        this.startServer()
     }
 
     private fun sendToastToHandler(message: String) {
@@ -282,12 +229,11 @@ class BluetoothConnectionService(private var handler: Handler?) {
         }
     }
 
-    // --- Cancel helper methods ---
     @Synchronized
     private fun cancelConnectThread() {
         connectThread?.let { thread ->
             Log.d(TAG, "Cancelling ConnectThread.")
-            thread.cancel() // Calls socket close
+            thread.cancel()
             connectThread = null
         }
     }
@@ -295,7 +241,7 @@ class BluetoothConnectionService(private var handler: Handler?) {
     private fun cancelConnectedThread() {
         connectedThread?.let { thread ->
             Log.d(TAG, "Cancelling ConnectedThread.")
-            thread.cancel() // Calls socket close
+            thread.cancel()
             connectedThread = null
         }
     }
@@ -303,17 +249,12 @@ class BluetoothConnectionService(private var handler: Handler?) {
     private fun cancelAcceptThread() {
         acceptThread?.let { thread ->
             Log.d(TAG, "Cancelling AcceptThread.")
-            thread.cancel() // Calls server socket close
+            thread.cancel()
             acceptThread = null
         }
     }
 
-    // --- Inner Thread Classes ---
-
-    /**
-     * Thread runs while listening for incoming connections (Server Mode).
-     */
-    @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT checked before startServer
+    @SuppressLint("MissingPermission")
     private inner class AcceptThread : Thread() {
         private val mmServerSocket: BluetoothServerSocket? by lazy {
             var tmp: BluetoothServerSocket? = null
@@ -388,17 +329,17 @@ class BluetoothConnectionService(private var handler: Handler?) {
                             Log.w(TAG, "AcceptThread: accept() failed in unexpected state: $connectionState")
                         }
                     }
-                    break // Exit loop on ANY IOException
+                    break
                 } catch (e: Exception) {
                     Log.e(TAG, "AcceptThread: Unexpected exception during accept() loop", e)
                     sendToastToHandler("Unexpected error in listener thread.")
                     break
                 }
-            } // End while loop
+            }
 
             Log.i(TAG, "AcceptThread: Exiting run() method. Final service state: $connectionState")
-            cancel() // Call cancel to close the socket and nullify reference
-        } // End run()
+            cancel()
+        }
 
         fun cancel() {
             Log.d(TAG, "AcceptThread: cancel() called.")
@@ -415,13 +356,10 @@ class BluetoothConnectionService(private var handler: Handler?) {
                 }
             }
         }
-    } // End AcceptThread
+    }
 
 
-    /**
-     * Thread runs while attempting to make an outgoing connection (Client Mode).
-     */
-    @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT/SCAN checked before connectClient
+    @SuppressLint("MissingPermission")
     private inner class ConnectThread(private val mmDevice: BluetoothDevice) : Thread() {
         private var mmSocket: BluetoothSocket? = null
         private val deviceAddress = mmDevice.address
@@ -459,7 +397,7 @@ class BluetoothConnectionService(private var handler: Handler?) {
             val socket = mmSocket
             if (socket == null) {
                 Log.e(TAG, "ConnectThread run: Socket is null, cannot connect. Exiting thread.")
-                connectionFailed() // Report failure
+                connectionFailed()
                 return
             }
 
@@ -468,11 +406,9 @@ class BluetoothConnectionService(private var handler: Handler?) {
                 socket.connect()
                 Log.i(TAG, "ConnectThread run: Socket connect successful!")
 
-                // Connection successful, nullify this thread reference *before* handling socket
                 synchronized(this@BluetoothConnectionService) {
                     connectThread = null
                 }
-                // Start the connected thread
                 handleConnectedSocket(socket, mmDevice)
 
             } catch (e: IOException) {
@@ -483,22 +419,22 @@ class BluetoothConnectionService(private var handler: Handler?) {
                 } catch (e2: IOException) {
                     Log.e(TAG, "ConnectThread run: Unable to close() socket during connection failure", e2)
                 }
-                connectionFailed() // Report the failure
-                return // Exit thread
+                connectionFailed()
+                return
 
             } catch (se: SecurityException) {
                 Log.e(TAG, "ConnectThread run: SecurityException on connect(): ${se.message}")
                 try { socket.close() } catch (e2: Exception) {}
                 sendToastToHandler("Permission error during connection.")
                 synchronized(this@BluetoothConnectionService) {
-                    updateState(STATE_NONE) // Reset state
-                    connectThread = null // Nullify reference
+                    updateState(STATE_NONE)
+                    connectThread = null
                 }
                 return
             }
 
             Log.i(TAG, "ConnectThread: END run() for $deviceAddress")
-        } // End run()
+        }
 
         fun cancel() {
             Log.d(TAG, "ConnectThread: cancel() called for $deviceAddress")
@@ -515,12 +451,8 @@ class BluetoothConnectionService(private var handler: Handler?) {
                 }
             }
         }
-    } // End ConnectThread
+    }
 
-
-    /**
-     * Thread runs during a connection with a remote device.
-     */
     private inner class ConnectedThread(private val mmSocket: BluetoothSocket) : Thread() {
         private var mmInStream: InputStream? = null
         private var mmOutStream: OutputStream? = null
@@ -539,83 +471,64 @@ class BluetoothConnectionService(private var handler: Handler?) {
             }
         }
 
-        // ### FULL UPDATED run() METHOD for ConnectedThread ###
         override fun run() {
             Log.i(TAG, "ConnectedThread: BEGIN run() read loop for $remoteDeviceAddress.")
-            val buffer = ByteArray(2048) // Increased buffer size
-            var numBytes: Int // Bytes returned from read()
+            val buffer = ByteArray(2048)
+            var numBytes: Int
 
-            // Keep listening to the InputStream until an exception occurs
-            while (true) { // ### FIX: Loop until break ###
+            while (true) {
                 try {
-                    // ### FIX: Removed faulty state check ###
-                    // if (connectionState != STATE_CONNECTED) { ... }
-
                     val stream = mmInStream
                     if (stream == null) {
                         Log.e(TAG, "ConnectedThread: InputStream (mmInStream) is null. Calling connectionLost().")
-                        connectionLost() // Treat as lost connection
-                        break // Exit loop
+                        connectionLost()
+                        break
                     }
 
-                    // Read from the InputStream - this is blocking
                     Log.v(TAG, "ConnectedThread: Attempting blocking read...")
-                    numBytes = stream.read(buffer) // This blocks until data or -1
+                    numBytes = stream.read(buffer)
                     Log.v(TAG, "ConnectedThread: read() returned $numBytes bytes.")
 
                     if (numBytes > 0) {
-                        // We received data
                         val readData = buffer.copyOf(numBytes)
                         val readMsg = String(readData, Charsets.UTF_8)
                         Log.i(TAG,"ConnectedThread: Message received ($numBytes bytes): $readMsg")
 
-                        // Send the obtained message to the UI Activity's Handler
                         handler?.obtainMessage(MESSAGE_READ, numBytes, -1, readMsg)?.sendToTarget()
                             ?: Log.w(TAG, "ConnectedThread: Handler is null, cannot send received message to UI.")
 
                     } else if (numBytes == -1) {
-                        // End of stream indicated by remote device closing connection
                         Log.w(TAG, "ConnectedThread: InputStream read -1 (End of Stream). Calling connectionLost().")
-                        connectionLost() // Notify handler
-                        break // Exit loop
+                        connectionLost()
+                        break
                     } else {
-                        // numBytes was 0
                         Log.w(TAG, "ConnectedThread: Read 0 bytes. Looping again.")
                         try { sleep(50) } catch (ie: InterruptedException) {
                             Log.w(TAG, "ConnectedThread: Sleep interrupted.")
-                            Thread.currentThread().interrupt() // Re-interrupt thread
-                            connectionLost() // Assume interruption means connection lost
+                            Thread.currentThread().interrupt()
+                            connectionLost()
                             break
                         }
                     }
                 } catch (e: IOException) {
-                    val state = connectionState // Get current state
+                    val state = connectionState
                     if (state == STATE_CONNECTED) {
-                        // If we *thought* we were connected, this is a connection loss.
                         Log.w(TAG, "ConnectedThread: IOException during read (state=CONNECTED): ${e.message}. Calling connectionLost().")
                         connectionLost()
                     } else {
-                        // If state is NONE, LISTEN, or CONNECTING, connection was already
-                        // intentionally stopped. Just exit thread.
                         Log.i(TAG, "ConnectedThread: IOException during read (state=$state): ${e.message}. Loop exiting.")
                     }
-                    break // Exit loop
+                    break
                 } catch (e: Exception) {
-                    // Catch any other unexpected errors
                     Log.e(TAG, "ConnectedThread: Unexpected error during read loop", e)
-                    connectionLost() // Assume connection is lost
-                    break // Exit loop
+                    connectionLost()
+                    break
                 }
-            } // End while(true) loop
+            }
 
             Log.i(TAG, "ConnectedThread: END run() read loop for $remoteDeviceAddress.")
-        } // End run()
-        // ### END OF FULL UPDATED run() METHOD ###
+        }
 
-
-        /**
-         * Write to the connected OutStream.
-         */
         fun write(buffer: ByteArray) {
             val stream = mmOutStream
             if (stream == null) {
@@ -625,27 +538,24 @@ class BluetoothConnectionService(private var handler: Handler?) {
             try {
                 stream.write(buffer)
                 Log.d(TAG, "ConnectedThread: Wrote ${buffer.size} bytes successfully.")
-                // Optional: Share the sent message back to the UI Activity
                 handler?.obtainMessage(MESSAGE_WRITE, buffer.size, -1, buffer)?.sendToTarget()
             } catch (e: IOException) {
                 Log.e(TAG, "ConnectedThread: Error occurred when sending data", e)
-                connectionLost() // Assume connection is lost if write fails
+                connectionLost()
             } catch (e: Exception) {
                 Log.e(TAG, "ConnectedThread: Unexpected exception during write", e)
                 connectionLost()
             }
         }
 
-        /** Will close the socket and cause the thread to finish. */
         fun cancel() {
             Log.d(TAG, "ConnectedThread: cancel() called for $remoteDeviceAddress")
             try {
-                mmSocket.close() // Close the connection socket
+                mmSocket.close()
                 Log.d(TAG, "ConnectedThread: Socket closed successfully.")
             } catch (e: IOException) {
                 Log.e(TAG, "ConnectedThread: Could not close the connect socket on cancel()", e)
             }
-            // Nullify reference in outer class
             synchronized(this@BluetoothConnectionService) {
                 if (this@BluetoothConnectionService.connectedThread === this) {
                     this@BluetoothConnectionService.connectedThread = null
@@ -653,6 +563,6 @@ class BluetoothConnectionService(private var handler: Handler?) {
                 }
             }
         }
-    } // End ConnectedThread
+    }
 
-} // End BluetoothConnectionService
+}

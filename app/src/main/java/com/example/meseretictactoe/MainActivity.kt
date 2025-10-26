@@ -10,7 +10,7 @@ import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.constraintlayout.widget.ConstraintLayout
-import com.example.meseretictactoe.R // Ensure R is imported if needed
+import com.example.meseretictactoe.R
 import android.util.Log
 class MainActivity : AppCompatActivity() {
 
@@ -66,14 +66,11 @@ class MainActivity : AppCompatActivity() {
             opponentChoiceDialog.visibility = View.GONE
         }
 
-        // ### START OF CHANGE ###
         twoDeviceButton.setOnClickListener {
-            // Launch the new Bluetooth Lobby
             val intent = Intent(this, BluetoothLobbyActivity::class.java)
             startActivity(intent)
             opponentChoiceDialog.visibility = View.GONE
         }
-        // ### END OF CHANGE ###
 
         closeChoiceDialogButton.setOnClickListener {
             opponentChoiceDialog.visibility = View.GONE

@@ -6,13 +6,13 @@ import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.DialogInterface
 import android.content.pm.PackageManager
-import android.graphics.Color // Import Color
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import android.util.TypedValue // Import this
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -38,8 +38,6 @@ import java.util.Locale
 class BluetoothGameActivity : AppCompatActivity() {
 
     private val TAG = "BluetoothGameActivity"
-
-    // UI Elements
     private lateinit var statusTextView: TextView
     private lateinit var gameGrid: GridLayout
     private lateinit var backButton: ImageButton
@@ -50,12 +48,9 @@ class BluetoothGameActivity : AppCompatActivity() {
     private lateinit var dialogButtonNo: Button
     private lateinit var resetDialogButtonYes: Button
     private lateinit var resetDialogButtonNo: Button
-
     private lateinit var endGameButtonsLayout: LinearLayout
     private lateinit var playAgainButton: Button
     private lateinit var backToHomeButton: Button
-
-    // Game State
     private var bluetoothService: BluetoothConnectionService? = null
     private var currentGameMessage: GameMessage? = null
     private val gson = Gson()
@@ -67,7 +62,6 @@ class BluetoothGameActivity : AppCompatActivity() {
     private var gameEndedAndSaved = false
 
 
-    // Handler for messages from BluetoothConnectionService
     private val handler = Handler(Looper.getMainLooper()) { msg ->
         if (isFinishing || isDestroyed) {
             Log.w(TAG, "Handler received message ${msg.what} but activity is finishing/destroyed. Ignoring.")
@@ -132,7 +126,6 @@ class BluetoothGameActivity : AppCompatActivity() {
         true
     }
 
-    // Helper function to get device MAC safely
     @SuppressLint("MissingPermission")
     private fun getMyDeviceAddress(): String {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -166,8 +159,6 @@ class BluetoothGameActivity : AppCompatActivity() {
         }
         Log.d(TAG, "onCreate: Updating service handler to this activity.")
         bluetoothService?.updateHandler(handler)
-
-        // Initialize UI
         statusTextView = findViewById(R.id.statusTextView)
         gameGrid = findViewById(R.id.gameGrid)
         backButton = findViewById(R.id.backButton)
@@ -190,7 +181,6 @@ class BluetoothGameActivity : AppCompatActivity() {
         disableBoard()
         gameEndedAndSaved = false
 
-        // Initial setup based on Host/Client role
         if (amIHost) {
             statusTextView.text = "Connected. Choose first player..."
             isInitialChoicePending = true
@@ -305,40 +295,34 @@ class BluetoothGameActivity : AppCompatActivity() {
     }
 
 
-    // ### START OF UPDATED createBoard FUNCTION ###
     private fun createBoard() {
         gameGrid.removeAllViews()
 
-        // Define the margin size (e.g., 2dp)
         val margin = (2 * resources.displayMetrics.density).toInt()
 
         for (i in 0..8) {
             val cell = Button(this).apply {
-                // Use GridLayout.LayoutParams
                 val params = GridLayout.LayoutParams()
-                params.rowSpec = GridLayout.spec(i / 3, 1f) // row, weight 1
-                params.columnSpec = GridLayout.spec(i % 3, 1f) // col, weight 1
-                params.width = 0  // 0 width to respect weight
-                params.height = 0 // 0 height to respect weight
-                // Apply margin to all sides EXCEPT for edges touching the GridLayout border
+                params.rowSpec = GridLayout.spec(i / 3, 1f)
+                params.columnSpec = GridLayout.spec(i % 3, 1f)
+                params.width = 0
+                params.height = 0
                 val topMargin = if (i / 3 == 0) margin else 0
                 val leftMargin = if (i % 3 == 0) margin else 0
-                params.setMargins(leftMargin, topMargin, margin, margin) // Apply margins
+                params.setMargins(leftMargin, topMargin, margin, margin)
 
                 layoutParams = params
 
                 tag = i
                 textSize = 40f
-                setBackgroundColor(Color.WHITE) // Set background to white
+                setBackgroundColor(Color.WHITE)
                 setOnClickListener { onCellClicked(this) }
-                // Remove foreground ripple (optional)
                 foreground = null
             }
             gameGrid.addView(cell)
         }
         Log.d(TAG, "createBoard: Board created with 9 cells.")
     }
-    // ### END OF UPDATED createBoard FUNCTION ###
 
 
     private fun setupListeners() {
@@ -609,7 +593,6 @@ class BluetoothGameActivity : AppCompatActivity() {
         val state = msg.gameState
         Log.d(TAG, "updateUIFromMessage: Updating board and status. Current Turn=${state.turn}, My Turn=${isMyTurn(state)}, Active=$isGameActive, Winner='${state.winner}', Draw=${state.draw}")
 
-        // 1. Update Board & Clickability
         var boardChanged = false
         for (i in 0..8) {
             val row = i / 3
@@ -733,7 +716,7 @@ class BluetoothGameActivity : AppCompatActivity() {
             for (i in 0..8) {
                 val cell = gameGrid.findViewWithTag<Button>(i)
                 cell?.text = ""
-                cell?.setBackgroundColor(Color.WHITE) // Ensure background is reset
+                cell?.setBackgroundColor(Color.WHITE)
             }
             disableBoard()
             endGameButtonsLayout.visibility = View.GONE

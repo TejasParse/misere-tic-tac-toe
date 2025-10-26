@@ -11,12 +11,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-// Removed LocationManager import
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings // Needed for Bluetooth settings intent
+import android.provider.Settings
 import android.util.Log
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -26,15 +25,13 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog // Needed for the pairing help dialog
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 
 class BluetoothLobbyActivity : AppCompatActivity() {
 
     private val TAG = "BluetoothLobby"
-    // Removed DISCOVERABLE_DURATION_SEC, SCAN_TIMEOUT_MS
-
     companion object {
         private var bluetoothService: BluetoothConnectionService? = null
         private var isHost: Boolean = false
@@ -47,26 +44,17 @@ class BluetoothLobbyActivity : AppCompatActivity() {
     private lateinit var lobbyHandler: Handler
     private var bluetoothAdapter: BluetoothAdapter? = null
     private var connectedDeviceName: String? = null
-
-    // UI Elements
     private lateinit var statusTextView: TextView
-    private lateinit var pairingHelpButton: Button // Renamed from makeDiscoverableButton
-    private lateinit var refreshButton: ImageButton // Added refresh button
+    private lateinit var pairingHelpButton: Button
+    private lateinit var refreshButton: ImageButton
     private lateinit var pairedListView: ListView
     private lateinit var pairedDevicesAdapter: ArrayAdapter<String>
-
-    // Device List
     private val pairedDeviceList = mutableListOf<BluetoothDevice>()
-
-    // State Flags
     private var isBluetoothSetupDone = false
     private var didLaunchGameActivity = false
-    // Removed isCurrentlyDiscoverable, wasDiscoverableRequestPending, isCurrentlyScanning
-
-    // Receiver for Bond State Changes
     private var isBondStateReceiverRegistered = false
     private val bondStateReceiver = object : BroadcastReceiver() {
-        @SuppressLint("MissingPermission") // Permissions checked before use
+        @SuppressLint("MissingPermission")
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action
             if (action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
@@ -79,16 +67,13 @@ class BluetoothLobbyActivity : AppCompatActivity() {
 
                 Log.i(TAG, "BondStateReceiver: Device $deviceName (${device?.address}) state changed $prevState -> $state")
 
-                // If a device bond state changes, refresh the paired list after a delay
                 if ((state == BluetoothDevice.BOND_BONDED && prevState == BluetoothDevice.BOND_BONDING) ||
                     (state == BluetoothDevice.BOND_NONE && prevState == BluetoothDevice.BOND_BONDED)) {
                     Log.i(TAG, "BondStateReceiver: Bond state changed. Refreshing paired list soon.")
-                    // Use Handler associated with the main looper to ensure query runs, even if lobbyHandler hasn't been initialized yet in onCreate
                     Handler(Looper.getMainLooper()).postDelayed({ queryPairedDevices() }, 1000)
                 }
             }
         }
-        // Helper function for backward compatibility
         private fun <T> getParcelableExtraCompat(intent: Intent?, key: String, clazz: Class<T>): T? {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 intent?.getParcelableExtra(key, clazz)
@@ -98,9 +83,6 @@ class BluetoothLobbyActivity : AppCompatActivity() {
             }
         }
     }
-    // Removed ScanModeReceiver
-
-    // Handler to receive messages from the BluetoothConnectionService
     @SuppressLint("HandlerLeak")
     private fun setupHandler() {
         lobbyHandler = object : Handler(Looper.getMainLooper()) {
@@ -114,7 +96,7 @@ class BluetoothLobbyActivity : AppCompatActivity() {
                         val oldState = msg.arg2
                         val newState = msg.arg1
                         Log.i(TAG, "Handler: MESSAGE_STATE_CHANGE: $oldState -> $newState")
-                        updateStatusTextBasedOnState() // Update UI based only on service state now
+                        updateStatusTextBasedOnState()
 
                         if (newState == BluetoothConnectionService.STATE_NONE) {
                             Log.d(TAG, "Handler: STATE_NONE received.")
@@ -149,9 +131,6 @@ class BluetoothLobbyActivity : AppCompatActivity() {
             }
         }
     }
-
-
-    // --- Activity Result Launchers ---
     private val requestEnableBluetooth: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
@@ -175,16 +154,15 @@ class BluetoothLobbyActivity : AppCompatActivity() {
             }
             if (allGranted) {
                 Log.i(TAG, "All required Bluetooth permissions granted.")
-                setupBluetooth() // Proceed with BT setup
+                setupBluetooth()
             } else {
                 val deniedPermissions = permissions.filter { !it.value }.keys
                 Log.e(TAG, "Required permissions denied: ${deniedPermissions.joinToString()}. Finishing activity.")
                 Toast.makeText(this, "Required permissions denied. Cannot use Bluetooth features.", Toast.LENGTH_LONG).show()
-                finish() // Finish if core permissions are denied
+                finish()
             }
         }
 
-    // --- onCreate ---
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.i(TAG, "onCreate: Starting.")
@@ -194,42 +172,37 @@ class BluetoothLobbyActivity : AppCompatActivity() {
             setContentView(R.layout.activity_bluetooth_lobby)
             Log.d(TAG, "onCreate: ContentView set.")
 
-            setupHandler() // Initialize the handler
+            setupHandler()
 
-            // --- Initialize Views ---
             statusTextView = findViewById(R.id.statusTextView)
-            pairingHelpButton = findViewById(R.id.pairingHelpButton) // Updated ID
-            refreshButton = findViewById(R.id.refreshButton) // New button
+            pairingHelpButton = findViewById(R.id.pairingHelpButton)
+            refreshButton = findViewById(R.id.refreshButton)
             pairedListView = findViewById(R.id.pairedListView)
             val backButton: ImageButton = findViewById(R.id.backButton)
             Log.d(TAG, "onCreate: All views initialized.")
 
-            // --- Initialize Adapters ---
             pairedDevicesAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
             pairedListView.adapter = pairedDevicesAdapter
             Log.d(TAG, "onCreate: Adapters set up.")
 
-            // --- Setup Listeners ---
             backButton.setOnClickListener { finish() }
-            pairingHelpButton.setOnClickListener { showPairingDialog() } // Changed action
-            refreshButton.setOnClickListener { // Added listener
+            pairingHelpButton.setOnClickListener { showPairingDialog() }
+            refreshButton.setOnClickListener {
                 Log.i(TAG, "Refresh button clicked.")
                 queryPairedDevices()
                 Toast.makeText(this, "Refreshing paired devices...", Toast.LENGTH_SHORT).show()
             }
             pairedListView.setOnItemClickListener { _, _, position, _ ->
-                // Check adapter count as well for safety
                 if (position >= 0 && position < pairedDeviceList.size && position < pairedDevicesAdapter.count) {
                     connectToDevice(pairedDeviceList[position])
                 } else {
                     Log.e(TAG, "Invalid position ($position) clicked. List size: ${pairedDeviceList.size}, Adapter count: ${pairedDevicesAdapter.count}")
                     Toast.makeText(this, "Error selecting device. Please refresh.", Toast.LENGTH_SHORT).show()
-                    queryPairedDevices() // Refresh the list
+                    queryPairedDevices()
                 }
             }
             Log.d(TAG, "onCreate: Listeners set up.")
 
-            // --- Check Permissions & Start Bluetooth Setup ---
             checkPermissionsAndSetup()
             Log.d(TAG, "onCreate: Finished.")
 
@@ -240,13 +213,11 @@ class BluetoothLobbyActivity : AppCompatActivity() {
         }
     }
 
-    // --- Lifecycle Methods ---
     override fun onResume() {
         super.onResume()
         Log.i(TAG, "onResume")
-        bluetoothService?.updateHandler(lobbyHandler) // Ensure service uses our handler
+        bluetoothService?.updateHandler(lobbyHandler)
 
-        // Register Bond State Receiver
         if (!isBondStateReceiverRegistered) {
             val filter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
             try {
@@ -258,35 +229,31 @@ class BluetoothLobbyActivity : AppCompatActivity() {
                 Log.e(TAG, "onResume: Error registering BondStateReceiver", e)
             }
         }
-        // Removed ScanModeReceiver registration
 
-        // Check Permissions & Bluetooth State
         if (hasRequiredPermissions(*getRequiredBluetoothPermissions().toTypedArray())) {
             Log.d(TAG, "onResume: Permissions OK.")
             if (isBluetoothSetupDone) {
                 Log.d(TAG, "onResume: Bluetooth setup done.")
                 if(bluetoothAdapter?.isEnabled == true) {
                     Log.i(TAG, "onResume: Adapter enabled.")
-                    queryPairedDevices() // Refresh paired devices list
-                    // Ensure server is listening if appropriate
+                    queryPairedDevices()
                     val currentState = bluetoothService?.connectionState
                     if (currentState == BluetoothConnectionService.STATE_NONE || currentState == BluetoothConnectionService.STATE_LISTEN) {
                         Log.i(TAG, "onResume: Service state ($currentState) is idle/listening. Ensuring server is started.")
-                        isHost = true // Assume host if we need to start/are listening
-                        bluetoothService?.startServer() // Will update status via handler if needed
+                        isHost = true
+                        bluetoothService?.startServer()
                     } else {
                         Log.i(TAG, "onResume: Service state is $currentState. Not starting server.")
                     }
-                    // Update status text based on current state AFTER ensuring server is started if needed
                     updateStatusTextBasedOnState()
 
                 } else if (bluetoothAdapter?.isEnabled == false) {
                     Log.w(TAG, "onResume: Adapter disabled, prompting user.")
-                    checkBluetoothEnabled() // Prompt to enable BT
+                    checkBluetoothEnabled()
                 }
             } else {
                 Log.w(TAG, "onResume: Bluetooth setup not done, attempting setup.")
-                setupBluetooth() // Start setup process
+                setupBluetooth()
             }
         } else {
             Log.w(TAG,"onResume: Missing permissions. Triggering check...")
@@ -297,8 +264,6 @@ class BluetoothLobbyActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         Log.i(TAG, "onPause")
-        // Removed ScanModeReceiver unregistration
-        // Unregister Bond State Receiver
         if (isBondStateReceiverRegistered) {
             try {
                 unregisterReceiver(bondStateReceiver)
@@ -314,20 +279,15 @@ class BluetoothLobbyActivity : AppCompatActivity() {
         super.onDestroy()
         Log.i(TAG, "onDestroy: isFinishing=$isFinishing, didLaunchGame=$didLaunchGameActivity")
 
-        // Remove any handler callbacks
         lobbyHandler.removeCallbacksAndMessages(null)
 
-        // Ensure receivers are unregistered
         if (isBondStateReceiverRegistered) {
             try { unregisterReceiver(bondStateReceiver); isBondStateReceiverRegistered = false } catch (e: Exception) {Log.w(TAG, "onDestroy: Error unregistering BondStateReceiver", e)}
         }
-        // Removed ScanModeReceiver unregistration / No scanning receiver
-
-        // Stop service only if finishing and NOT handing off to GameActivity
         if (isFinishing && !didLaunchGameActivity) {
             Log.i(TAG, "onDestroy: Stopping Bluetooth service because lobby is finishing WITHOUT launching game.")
             bluetoothService?.stop()
-            bluetoothService = null // Clear static reference
+            bluetoothService = null
         } else if (isFinishing && didLaunchGameActivity) {
             Log.i(TAG,"onDestroy: Finishing, but didLaunchGameActivity is true. Assuming handoff. NOT stopping service.")
             if(bluetoothService?.getHandler() == lobbyHandler) {
@@ -339,7 +299,6 @@ class BluetoothLobbyActivity : AppCompatActivity() {
         }
     }
 
-    // --- Permissions Check ---
     private fun checkPermissionsAndSetup() {
         Log.d(TAG, "checkPermissionsAndSetup: Checking permissions...")
         val requiredPermissions = getRequiredBluetoothPermissions()
@@ -350,11 +309,10 @@ class BluetoothLobbyActivity : AppCompatActivity() {
             requestMultiplePermissions.launch(requiredPermissions.toTypedArray())
         } else {
             Log.i(TAG, "checkPermissionsAndSetup: All permissions already granted.")
-            setupBluetooth() // Proceed if permissions are already granted
+            setupBluetooth()
         }
     }
 
-    // --- Bluetooth Setup ---
     private fun setupBluetooth() {
         if (isBluetoothSetupDone) { Log.d(TAG, "setupBluetooth: Already done."); return }
         Log.i(TAG, "setupBluetooth: Setting up Bluetooth adapter...")
@@ -372,7 +330,7 @@ class BluetoothLobbyActivity : AppCompatActivity() {
         Log.i(TAG, "setupBluetooth: Bluetooth adapter obtained successfully.")
         isBluetoothSetupDone = true
 
-        checkBluetoothEnabled() // Check if BT is on, prompt if needed
+        checkBluetoothEnabled()
     }
 
     private fun checkBluetoothEnabled() {
@@ -399,16 +357,14 @@ class BluetoothLobbyActivity : AppCompatActivity() {
             }
         } else {
             Log.i(TAG, "checkBluetoothEnabled: Bluetooth is already enabled.")
-            handleBluetoothReady() // Proceed if BT is already on
+            handleBluetoothReady()
         }
     }
 
-    // Called when Bluetooth is confirmed ready (adapter exists and is enabled)
     private fun handleBluetoothReady() {
         Log.i(TAG, "handleBluetoothReady: Bluetooth is ready.")
         if (!isFinishing) runOnUiThread { statusTextView.text = "Bluetooth Ready." } // Initial status
 
-        // Initialize or update the BluetoothConnectionService
         if (bluetoothService == null) {
             Log.i(TAG, "handleBluetoothReady: Initializing BluetoothConnectionService.")
             bluetoothService = BluetoothConnectionService(lobbyHandler)
@@ -417,21 +373,19 @@ class BluetoothLobbyActivity : AppCompatActivity() {
             bluetoothService?.updateHandler(lobbyHandler)
         }
 
-        // Start listening server if service is currently idle
         val currentState = bluetoothService?.connectionState
         if (currentState == BluetoothConnectionService.STATE_NONE) {
             Log.i(TAG, "handleBluetoothReady: Service state is NONE. Starting server...")
-            isHost = true // Assume host role when starting server now
-            bluetoothService?.startServer() // Triggers handler update to "Listening..."
+            isHost = true
+            bluetoothService?.startServer()
         } else {
             Log.i(TAG, "handleBluetoothReady: Service already active (State: $currentState). Not restarting server.")
             updateStatusTextBasedOnState()
         }
 
-        queryPairedDevices() // Load paired devices list
+        queryPairedDevices()
     }
 
-    // *** Simplified Status Update Function ***
     private fun updateStatusTextBasedOnState() {
         if (isFinishing || isDestroyed) return
         val serviceState = bluetoothService?.connectionState
@@ -439,7 +393,6 @@ class BluetoothLobbyActivity : AppCompatActivity() {
         Log.d(TAG, "updateStatusTextBasedOnState: ServiceState=$serviceState")
 
         runOnUiThread {
-            // Simplified: Only show connection/listening states
             val newStatus = when (serviceState) {
                 BluetoothConnectionService.STATE_CONNECTING -> "Connecting..."
                 BluetoothConnectionService.STATE_CONNECTED -> "Connected to $connectedDeviceName"
@@ -458,7 +411,6 @@ class BluetoothLobbyActivity : AppCompatActivity() {
     }
 
 
-    // --- Query Paired Devices ---
     @SuppressLint("MissingPermission")
     private fun queryPairedDevices() {
         val adapter = bluetoothAdapter ?: run { Log.e(TAG, "Adapter null in queryPairedDevices"); return }
@@ -468,7 +420,6 @@ class BluetoothLobbyActivity : AppCompatActivity() {
             return
         }
         Log.i(TAG, "Querying paired devices...")
-        // Show loading state immediately
         runOnUiThread {
             pairedDevicesAdapter.clear()
             pairedDevicesAdapter.add("Refreshing paired list...")
@@ -490,10 +441,9 @@ class BluetoothLobbyActivity : AppCompatActivity() {
             return
         }
 
-        // Update UI with results
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
-            pairedDevicesAdapter.clear() // Clear "Refreshing..."
+            pairedDevicesAdapter.clear()
             pairedDeviceList.clear()
             if (pairedDevices?.isNotEmpty() == true) {
                 Log.i(TAG, "Found ${pairedDevices.size} paired devices.")
@@ -518,12 +468,11 @@ class BluetoothLobbyActivity : AppCompatActivity() {
                 Log.i(TAG, "No paired devices found.")
                 pairedDevicesAdapter.add("No devices paired yet. Pair in System Settings.")
             }
-            pairedDevicesAdapter.notifyDataSetChanged() // Update the ListView
+            pairedDevicesAdapter.notifyDataSetChanged()
         }
     }
 
 
-    // --- Show Pairing Help Dialog ---
     private fun showPairingDialog() {
         Log.d(TAG, "Showing pairing help dialog.")
         if (isFinishing || isDestroyed) return
@@ -549,12 +498,8 @@ class BluetoothLobbyActivity : AppCompatActivity() {
             .show()
     }
 
-    // Removed makeDiscoverable()
-
-    // --- Connection Logic (Remains the same) ---
     @SuppressLint("MissingPermission")
     private fun connectToDevice(device: BluetoothDevice) {
-        // Check CONNECT permission
         if (!hasRequiredPermissions(Manifest.permission.BLUETOOTH_CONNECT)) {
             Log.w(TAG,"connectToDevice: Missing CONNECT permission.");
             if (!isFinishing) runOnUiThread {statusTextView.text = "Permission needed to connect."}
@@ -581,30 +526,23 @@ class BluetoothLobbyActivity : AppCompatActivity() {
         }
 
         Log.i(TAG, "connectToDevice: Attempting connection to: $deviceNameStr [${device.address}]")
-        runOnUiThread { statusTextView.text = "Connecting to $deviceNameStr..." } // Immediate feedback
+        runOnUiThread { statusTextView.text = "Connecting to $deviceNameStr..." }
 
-        // No need to cancel scan
 
-        // Set role and initiate connection via the service
-        isHost = false // Initiating connection makes us the client
-        service.connectClient(device) // Triggers handler update to CONNECTING
+        isHost = false
+        service.connectClient(device)
     }
 
-    // --- Helper for Permissions ---
     private fun hasRequiredPermissions(vararg permissions: String): Boolean {
         return permissions.all {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
     }
-    // Updated Permissions Helper - Removed ADVERTISE, SCAN, LOCATION
     private fun getRequiredBluetoothPermissions(): List<String> {
         val permissions = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { // Android 12+ (API 31+)
-            // BLUETOOTH_CONNECT is needed for getBondedDevices, getName, connect, etc.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (!hasRequiredPermissions(Manifest.permission.BLUETOOTH_CONNECT)) permissions.add(Manifest.permission.BLUETOOTH_CONNECT)
-            // BLUETOOTH_ADVERTISE might still be needed by *some* devices for the bond state receiver or background operation, but let's try without first. Add if needed.
-            // if (!hasRequiredPermissions(Manifest.permission.BLUETOOTH_ADVERTISE)) permissions.add(Manifest.permission.BLUETOOTH_ADVERTISE)
-        } else { // Android 11 (API 30) and below
+        } else {
             if (!hasRequiredPermissions(Manifest.permission.BLUETOOTH)) permissions.add(Manifest.permission.BLUETOOTH)
             if (!hasRequiredPermissions(Manifest.permission.BLUETOOTH_ADMIN)) permissions.add(Manifest.permission.BLUETOOTH_ADMIN)
         }
@@ -613,7 +551,5 @@ class BluetoothLobbyActivity : AppCompatActivity() {
         }
         return permissions
     }
-
-    // Removed DiscoveryListener interface methods
 }
 
