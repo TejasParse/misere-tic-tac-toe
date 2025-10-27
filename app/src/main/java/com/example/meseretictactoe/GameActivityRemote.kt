@@ -40,13 +40,12 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
 
     private lateinit var pingButton: Button
     private var board = Array(9) { ' ' }
-    private var isPlayerTurn = true
     private var isGameActive = true
-    private lateinit var difficulty: String
-    private lateinit var opponentType: String
 
     private lateinit var player_symbol: String
     private var current_turn: Int = 0
+    private lateinit var opponent_name: String
+    private lateinit var your_name: String
 
     private lateinit var btService: BluetoothService
 
@@ -57,6 +56,9 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
         btService = BtKeeper.service(this)
 
         player_symbol = intent.getStringExtra("PLAYER_SYMBOL") ?: "X"
+        opponent_name = intent.getStringExtra("OPPONENT_NAME") ?: "Opponent"
+        your_name = intent.getStringExtra("YOUR_NAME") ?: "Your Name"
+
         Log.i("Remote Activity", player_symbol+" is the player turn")
 
         statusTextView = findViewById(R.id.statusTextView)
@@ -81,9 +83,11 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
     private fun setupListeners() {
         playAgainButton.setOnClickListener {
             resetGame()
-            sendReset()
+            sendNewGame()
         }
-        backToHomeButton.setOnClickListener { finish() }
+        backToHomeButton.setOnClickListener {
+            finish()
+        }
         backButton.setOnClickListener { handleBackButtonPress() }
         resetButton.setOnClickListener {
             Log.i("Reset Button", "Clicked Reset")
@@ -93,6 +97,7 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
         dialogButtonNo.setOnClickListener { exitDialog.visibility = View.GONE }
         resetDialogButtonYes.setOnClickListener {
             resetGame()
+            sendReset()
             resetDialog.visibility = View.GONE
         }
         resetDialogButtonNo.setOnClickListener {
@@ -105,7 +110,8 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
         })
 
         pingButton.setOnClickListener {
-            val ok = btService.send("PING:hello-from-game")
+            val ok = btService.send("PING: Received!")
+            Toast.makeText(this, "PING: Sent!", Toast.LENGTH_SHORT).show()
         }
 
     }
@@ -118,6 +124,10 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
 
     data class ResetPayload(
         val type: String = "reset",
+    )
+
+    data class NewGamePayload(
+        val type: String = "new_game",
     )
 
     // Convert our 1D board[0..8] -> 3x3 matrix (strings for JSON friendliness)
@@ -157,6 +167,13 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
 
     private fun sendReset() {
         val payload = ResetPayload(
+        )
+        val json = Gson().toJson(payload)
+        val ok = btService.send(json)
+    }
+
+    private fun sendNewGame() {
+        val payload = NewGamePayload(
         )
         val json = Gson().toJson(payload)
         val ok = btService.send(json)
@@ -246,6 +263,13 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
                 return
             } else if (payload.type == "reset") {
                 runOnUiThread {
+                    Toast.makeText(this, "Reset Received from Opponent!",Toast.LENGTH_SHORT).show()
+                    resetGame()
+                }
+                return
+            } else if (payload.type == "new_game") {
+                runOnUiThread {
+                    Toast.makeText(this, "Opponent started a new Game!",Toast.LENGTH_SHORT).show()
                     resetGame()
                 }
                 return
@@ -255,7 +279,7 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
         }
 
         // Fallback: surface any non-JSON test messages (PING/PONG)
-        runOnUiThread { Toast.makeText(this, "RX: $msg", Toast.LENGTH_SHORT).show() }
+        runOnUiThread { Toast.makeText(this, "$msg", Toast.LENGTH_SHORT).show() }
     }
 
     private fun checkGameState() {
@@ -267,36 +291,38 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
 
     private fun endGame(winner: String) {
         isGameActive = false
-        val winnerName: String
+
+        val winner_symbol = if (winner == "O_WINS") "O" else "X"
+        var winnerName = if (winner_symbol == player_symbol) your_name else opponent_name
+
         val resultText: String
 
         when (winner) {
             "X_WINS" -> {
-                winnerName = "Player X Wins!"
-                resultText = winnerName
+                winnerName = if (winner_symbol == player_symbol) your_name else opponent_name
+                resultText = if (winner_symbol == player_symbol) "You Win!" else "$opponent_name Wins!"
             }
             "O_WINS" -> {
-                winnerName = "Player O Wins!"
-                resultText = winnerName
+                winnerName = if (winner_symbol == player_symbol) your_name else opponent_name
+                resultText = if (winner_symbol == player_symbol) "You Win!" else "$opponent_name Wins!"
             }
             else -> {
-                winnerName = "It's a Tie!"
-                resultText = winnerName
+                winnerName = "Draw"
+                resultText = "It's a Tie!"
             }
         }
 
         Log.i("Finish Game", "Found winner! : " + resultText)
 
-        statusTextView.text = winnerName
+        statusTextView.text = resultText
         playAgainButton.visibility = View.VISIBLE
         backToHomeButton.visibility = View.VISIBLE
-        saveGameRecord(resultText)
+        saveGameRecord(winnerName)
     }
 
     private fun resetGame() {
         board = Array(9) { ' ' }
         isGameActive = true
-        isPlayerTurn = true
         current_turn = 0   // X starts after reset
         updateStatusText()
         playAgainButton.visibility = View.GONE
@@ -307,8 +333,9 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
     }
 
     private fun updateStatusText() {
-        val whose = if (current_turn == 0) "Player X" else "Player O"
-        statusTextView.text = "$whose's Turn  •  You are $player_symbol"
+        val symbol  = if (current_turn == 0) "X" else "O"
+        val name = if (symbol == player_symbol) "Your" else opponent_name
+        statusTextView.text = "$name Turn  •  You are $player_symbol"
     }
 
     private fun saveGameRecord(winner: String) {
@@ -323,7 +350,7 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
             timestamp = timestamp,
             winner = winner,
             difficulty = "N/A",
-            opponent = "Friend_Bluetooth"
+            opponent = opponent_name
         )
 
         val records = loadGameRecords().toMutableList()
@@ -350,7 +377,10 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
     }
     private fun handleResetButtonPress() {
         Log.i("Reset", "Clicked Reset button")
-        if (isGameActive) { resetDialog.visibility = View.VISIBLE } else { resetGame() }
+        if (isGameActive) { resetDialog.visibility = View.VISIBLE } else {
+            resetGame()
+            sendReset()
+        }
     }
     private fun createBoard() {
         for (i in 0..8) {

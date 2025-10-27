@@ -72,7 +72,6 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         setContentView(R.layout.activity_test_bluetooth1)
 
         // Views
-        btnEnable = findViewById(R.id.btnEnable)
         btnHost = findViewById(R.id.btnHost)
         btnConnect = findViewById(R.id.btnConnect)
         listDevices = findViewById(R.id.listDevices)
@@ -88,7 +87,7 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         listDevices.adapter = devicesAdapter
 
         // Clicks
-        btnEnable.setOnClickListener { ensureBluetoothOn() }
+//        btnEnable.setOnClickListener { ensureBluetoothOn() }
 
         btnHost.setOnClickListener {
             ensureBluetoothOn()
@@ -122,6 +121,7 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
             stopDiscovery()
 
             toast("Bluetooth reset — stopped all connections and cleared logs")
+            finish()
         }
     }
 
@@ -210,6 +210,19 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         }
     }
 
+    @SuppressLint("MissingPermission")
+    private fun localDeviceName(): String {
+        // On Android 12+ you must hold BLUETOOTH_CONNECT to read adapter.name
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val has = ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            if (!has) return "Missing BLUETOOTH_CONNECT permission"
+        }
+
+        val name = btAdapter?.name
+        return if (name.isNullOrBlank()) "Unknown" else name
+    }
+
+
     // ---------------- BluetoothService.Listener ----------------
 
     override fun onLog(msg: String) = appendLog(msg)
@@ -227,6 +240,8 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         // Switch screens immediately (no delay needed now)
         val intent = Intent(this, GameActivityRemote::class.java)
             .putExtra("PLAYER_SYMBOL", mySymbol)
+            .putExtra("OPPONENT_NAME", deviceName)
+            .putExtra("YOUR_NAME", localDeviceName())
         startActivity(intent)
     }
 
