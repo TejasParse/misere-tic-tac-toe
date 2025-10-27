@@ -46,12 +46,14 @@
             android:textColor="@color/button_background"
             android:textSize="56sp"
             android:textStyle="bold" />
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="0dp"
             android:layout_rowWeight="1"
             android:layout_columnWeight="1"
             android:gravity="center" />
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="0dp"
@@ -62,12 +64,14 @@
             android:textColor="@color/game_text_and_icons"
             android:textSize="56sp"
             android:textStyle="bold" />
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="0dp"
             android:layout_rowWeight="1"
             android:layout_columnWeight="1"
             android:gravity="center" />
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="0dp"
@@ -78,12 +82,14 @@
             android:textColor="@color/button_background"
             android:textSize="56sp"
             android:textStyle="bold" />
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="0dp"
             android:layout_rowWeight="1"
             android:layout_columnWeight="1"
             android:gravity="center" />
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="0dp"
@@ -94,12 +100,14 @@
             android:textColor="@color/game_text_and_icons"
             android:textSize="56sp"
             android:textStyle="bold" />
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="0dp"
             android:layout_rowWeight="1"
             android:layout_columnWeight="1"
             android:gravity="center" />
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="0dp"
@@ -127,6 +135,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/decorativeGrid"
         app:layout_constraintWidth_percent="0.7" />
+
     <Button
         android:id="@+id/playFriendButton"
         android:layout_width="0dp"
@@ -139,6 +148,7 @@
         android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.495"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/playComputerButton"
         app:layout_constraintWidth_percent="0.7" />
@@ -147,21 +157,11 @@
         android:id="@+id/settingsButton"
         android:layout_width="48dp"
         android:layout_height="48dp"
+        android:layout_marginTop="12dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/settings_button_description"
         android:src="@drawable/ic_settings"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:tint="@color/game_text_and_icons" />
-    <ImageButton
-        android:id="@+id/historyButton"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_marginEnd="8dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/history_button_description"
-        android:src="@drawable/ic_history"
-        app:layout_constraintEnd_toStartOf="@+id/settingsButton"
         app:layout_constraintTop_toTopOf="parent"
         app:tint="@color/game_text_and_icons" />
 
@@ -171,10 +171,24 @@
         android:layout_height="wrap_content"
         android:textColor="@color/game_text_and_icons"
         android:textSize="16sp"
+        app:layout_constraintBottom_toBottomOf="@+id/historyButton"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="@+id/historyButton"
-        app:layout_constraintBottom_toBottomOf="@+id/historyButton"
+        app:layout_constraintVertical_bias="0.538"
         tools:text="Difficulty: Easy" />
+
+    <ImageButton
+        android:id="@+id/historyButton"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="8dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/history_button_description"
+        android:src="@drawable/ic_history"
+        app:layout_constraintEnd_toStartOf="@+id/settingsButton"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="@color/game_text_and_icons" />
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/opponentChoiceDialog"

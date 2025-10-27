@@ -61,13 +61,15 @@ class MainActivity : AppCompatActivity() {
 
         onDeviceButton.setOnClickListener {
             val intent = Intent(this, GameActivity::class.java)
-            intent.putExtra("OPPONENT_TYPE", "Friend_OnDevice")
+            /* Resolve PR #1 tap-test-bluetooth to main: use "Friend_OnDevice" for Vedang's changes */
+            intent.putExtra("OPPONENT_TYPE", "Friend_Same_Device")
             startActivity(intent)
             opponentChoiceDialog.visibility = View.GONE
         }
 
         twoDeviceButton.setOnClickListener {
-            val intent = Intent(this, BluetoothLobbyActivity::class.java)
+            /* Resolve PR #1 tap-test-bluetooth to main: use "BluetoothLobbyActivity" for Vedang's changes */
+            val intent = Intent(this, BluetoothConnectActivity::class.java)
             startActivity(intent)
             opponentChoiceDialog.visibility = View.GONE
         }
