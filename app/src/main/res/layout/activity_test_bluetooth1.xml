@@ -4,15 +4,10 @@
     android:layout_width="match_parent" android:layout_height="match_parent">
 
     <Button
-        android:id="@+id/btnEnable"
-        android:text="Enable Bluetooth"
-        android:layout_width="match_parent" android:layout_height="wrap_content" />
-
-    <Button
         android:id="@+id/btnHost"
         android:text="Host"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"/>
+        android:layout_marginTop="24dp"/>
 
     <Button
         android:id="@+id/btnConnect"
@@ -29,12 +24,16 @@
 
     <ListView
         android:id="@+id/listDevices"
-        android:layout_width="match_parent" android:layout_height="200dp"
-        android:dividerHeight="1dp" android:layout_marginTop="8dp" />
+        android:layout_width="match_parent"
+        android:layout_height="200dp"
+        android:layout_marginTop="8dp"
+        android:dividerHeight="1dp" />
 
     <TextView
         android:id="@+id/tvLog"
-        android:text="Log…"
-        android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:layout_marginTop="8dp" />
+        android:layout_width="384dp"
+        android:layout_height="194dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:text="Log…" />
 </LinearLayout>
