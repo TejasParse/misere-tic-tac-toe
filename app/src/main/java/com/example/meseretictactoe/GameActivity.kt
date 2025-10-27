@@ -1,16 +1,20 @@
 package com.example.meseretictactoe
 
 import android.content.Context
+import android.content.Intent
+import android.graphics.Color
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
@@ -19,7 +23,6 @@ import com.google.gson.reflect.TypeToken
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
 class GameActivity : AppCompatActivity() {
     private lateinit var statusTextView: TextView
     private lateinit var gameGrid: GridLayout
@@ -33,6 +36,10 @@ class GameActivity : AppCompatActivity() {
     private lateinit var dialogButtonNo: Button
     private lateinit var resetDialogButtonYes: Button
     private lateinit var resetDialogButtonNo: Button
+    private lateinit var settingsButtonGame: ImageButton
+    private lateinit var difficultyTextViewGame: TextView
+    private lateinit var loaderTextView: TextView
+    private var isInitialLoad = true
     private var board = Array(9) { ' ' }
     private var isPlayerTurn = true
     private var isGameActive = true
@@ -44,8 +51,7 @@ class GameActivity : AppCompatActivity() {
         setContentView(R.layout.activity_game)
 
         opponentType = intent.getStringExtra("OPPONENT_TYPE") ?: "Computer"
-        difficulty = intent.getStringExtra("DIFFICULTY_LEVEL") ?: "N/A"
-
+        difficulty = "N/A"
         statusTextView = findViewById(R.id.statusTextView)
         gameGrid = findViewById(R.id.gameGrid)
         playAgainButton = findViewById(R.id.playAgainButton)
@@ -58,10 +64,44 @@ class GameActivity : AppCompatActivity() {
         dialogButtonNo = findViewById(R.id.dialogButtonNo)
         resetDialogButtonYes = findViewById(R.id.resetDialogButtonYes)
         resetDialogButtonNo = findViewById(R.id.resetDialogButtonNo)
+        settingsButtonGame = findViewById(R.id.settingsButtonGame)
+        difficultyTextViewGame = findViewById(R.id.difficultyTextViewGame)
+        loaderTextView = findViewById(R.id.loaderTextView)
+
+        if (opponentType == "Computer") {
+            settingsButtonGame.visibility = View.VISIBLE
+            difficultyTextViewGame.visibility = View.VISIBLE
+            loadDifficulty()
+        }
 
         createBoard()
         setupListeners()
         updateStatusText()
+        isInitialLoad = true
+    }
+    private fun loadDifficulty() {
+        val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)
+        difficulty = sharedPrefs.getString("DIFFICULTY_LEVEL", "Easy") ?: "Easy"
+        difficultyTextViewGame.text = "Difficulty: $difficulty"
+    }
+    override fun onResume() {
+        super.onResume()
+
+        if (opponentType == "Computer" && !isInitialLoad) {
+            val oldDifficulty = difficulty
+
+            loaderTextView.visibility = View.VISIBLE
+
+            Handler(Looper.getMainLooper()).postDelayed({
+                loadDifficulty()
+                loaderTextView.visibility = View.GONE
+
+                if (oldDifficulty != difficulty) {
+                    Toast.makeText(this, "Difficulty changed to $difficulty", Toast.LENGTH_SHORT).show()
+                }
+            }, 500)
+        }
+        isInitialLoad = false
     }
 
     private fun setupListeners() {
@@ -83,6 +123,11 @@ class GameActivity : AppCompatActivity() {
                 handleBackButtonPress()
             }
         })
+
+        settingsButtonGame.setOnClickListener {
+            val intent = Intent(this, SettingsActivity::class.java)
+            startActivity(intent)
+        }
     }
 
     private fun onCellClicked(view: View) {
@@ -159,6 +204,11 @@ class GameActivity : AppCompatActivity() {
         statusTextView.text = winnerName
         playAgainButton.visibility = View.VISIBLE
         backToHomeButton.visibility = View.VISIBLE
+
+        if (opponentType == "Computer") {
+            settingsButtonGame.visibility = View.GONE
+        }
+
         saveGameRecord(resultText)
     }
 
@@ -171,6 +221,11 @@ class GameActivity : AppCompatActivity() {
         backToHomeButton.visibility = View.GONE
         for (i in 0 until gameGrid.childCount) {
             (gameGrid.getChildAt(i) as Button).text = ""
+        }
+
+        if (opponentType == "Computer") {
+            loadDifficulty()
+            settingsButtonGame.visibility = View.VISIBLE
         }
     }
 
@@ -214,13 +269,30 @@ class GameActivity : AppCompatActivity() {
     private fun handleResetButtonPress() {
         if (isGameActive) { resetDialog.visibility = View.VISIBLE } else { resetGame() }
     }
+
     private fun createBoard() {
+        val margin = (2 * resources.displayMetrics.density).toInt()
+
         for (i in 0..8) {
             val cell = Button(this)
-            cell.layoutParams = ViewGroup.LayoutParams(250, 250)
+
+            val params = GridLayout.LayoutParams()
+            params.rowSpec = GridLayout.spec(i / 3, 1f)
+            params.columnSpec = GridLayout.spec(i % 3, 1f)
+            params.width = 0
+            params.height = 0
+
+            val topMargin = if (i / 3 == 0) margin else 0
+            val leftMargin = if (i % 3 == 0) margin else 0
+            params.setMargins(leftMargin, topMargin, margin, margin)
+
+            cell.layoutParams = params
             cell.tag = i
             cell.textSize = 40f
+            cell.setBackgroundColor(Color.WHITE)
             cell.setOnClickListener { onCellClicked(it) }
+            cell.foreground = null
+
             gameGrid.addView(cell)
         }
     }

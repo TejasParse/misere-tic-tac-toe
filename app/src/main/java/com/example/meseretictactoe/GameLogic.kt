@@ -41,6 +41,29 @@ object GameLogic {
         return "DRAW"
     }
 
+    fun checkWinnerBluetooth(board: Array<Array<String>>): Pair<String, List<Int>> {
+        val lines = listOf(
+            listOf(0, 1, 2), listOf(3, 4, 5), listOf(6, 7, 8),
+            listOf(0, 3, 6), listOf(1, 4, 7), listOf(2, 5, 8),
+            listOf(0, 4, 8), listOf(2, 4, 6)
+        )
+
+        for (line in lines) {
+            val (a, b, c) = line
+            val (rowA, colA) = a / 3 to a % 3
+            val (rowB, colB) = b / 3 to b % 3
+            val (rowC, colC) = c / 3 to c % 3
+
+            val charA = board[rowA][colA]
+            if (charA == " ") continue
+
+            if (charA == board[rowB][colB] && charA == board[rowC][colC]) {
+                return Pair(charA, line)
+            }
+        }
+        return Pair("", emptyList())
+    }
+
 
     private fun getRandomMove(board: Array<Char>): Int {
         val availableMoves = board.indices.filter { board[it] == EMPTY_CELL }
@@ -84,7 +107,7 @@ object GameLogic {
                     best = maxOf(best, minimax(board, depth + 1, !isMax, currentAlpha, currentBeta))
                     board[i] = EMPTY_CELL
                     currentAlpha = maxOf(currentAlpha, best)
-                    if (currentBeta <= currentAlpha) break // Pruning
+                    if (currentBeta <= currentAlpha) break
                 }
             }
             return best
