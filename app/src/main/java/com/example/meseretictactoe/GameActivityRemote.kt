@@ -504,15 +504,13 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
         val winnerNameForRecord: String // Who won for the history record
 
         when (winnerStatus) {
-            "X_WINS" -> { // Remember: In Misere, X making 3 means O WINS the game.
-                val actualWinnerSymbol = 'O'
-                resultText = if (player_symbol == "O") "You Win!" else "$opponent_name Wins!"
-                winnerNameForRecord = if (player_symbol == "O") your_name else opponent_name
-            }
-            "O_WINS" -> { // O making 3 means X WINS the game.
-                val actualWinnerSymbol = 'X'
+            "X_WINS" -> {
                 resultText = if (player_symbol == "X") "You Win!" else "$opponent_name Wins!"
                 winnerNameForRecord = if (player_symbol == "X") your_name else opponent_name
+            }
+            "O_WINS" -> {
+                resultText = if (player_symbol == "O") "You Win!" else "$opponent_name Wins!"
+                winnerNameForRecord = if (player_symbol == "O") your_name else opponent_name
             }
             "DRAW" -> {
                 resultText = "It's a Tie!"
