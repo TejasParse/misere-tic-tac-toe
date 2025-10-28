@@ -31,8 +31,6 @@ class BluetoothService(private val context: Context) {
     private fun notifyConnected(name: String) { main.post { listener?.onConnected(name) } }
     private fun notifyDisconnected() { main.post { listener?.onDisconnected() } }
     private fun notifyRx(text: String) { main.post { listener?.onMessageReceived(text) } }
-
-    // ==== existing fields (unchanged) ====
     private val APP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val APP_NAME = "BtMini"
     private val adapter: BluetoothAdapter? =

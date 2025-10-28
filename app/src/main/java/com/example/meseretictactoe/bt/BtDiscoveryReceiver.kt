@@ -1,4 +1,4 @@
-package com.example.meseretictactoe.bt   // ← match your package
+package com.example.meseretictactoe.bt
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice

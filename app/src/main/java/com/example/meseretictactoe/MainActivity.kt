@@ -87,7 +87,6 @@ class MainActivity : AppCompatActivity() {
     private fun loadDifficulty() {
         val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)
         val difficulty = sharedPrefs.getString("DIFFICULTY_LEVEL", "Easy")
-        // Check if difficultyTextView was initialized (it should be)
         if (::difficultyTextView.isInitialized) {
             difficultyTextView.text = "Difficulty: $difficulty"
         } else {
