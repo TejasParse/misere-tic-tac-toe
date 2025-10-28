@@ -5,12 +5,15 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -22,13 +25,11 @@ import com.example.meseretictactoe.bt.BtDiscoveryReceiver
 class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener {
 
     // UI
-    private lateinit var btnEnable: Button
     private lateinit var btnHost: Button
     private lateinit var btnConnect: Button
     private lateinit var listDevices: ListView
     private lateinit var tvLog: TextView
     private lateinit var btnReset: Button
-
 
 
     // BT
@@ -50,14 +51,21 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         ActivityResultContracts.StartActivityForResult()
     ) { /* no-op */ }
 
+    // Defines all permissions needed for modern and legacy Android
     private val neededPerms: Array<String> by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // For Android 12 (API 31) and newer
             arrayOf(
                 Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.BLUETOOTH_SCAN
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_ADVERTISE
             )
         } else {
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+            // For Android 11 (API 30) and older
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
         }
     }
 
@@ -80,18 +88,17 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
 
         // Service (process-wide singleton)
         btService = BtKeeper.service(this) // persists across screens
-        // Do NOT start server automatically; user taps "Host" to listen
 
         // List
         devicesAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
         listDevices.adapter = devicesAdapter
 
         // Clicks
-//        btnEnable.setOnClickListener { ensureBluetoothOn() }
-
         btnHost.setOnClickListener {
-            ensureBluetoothOn()
-            // Optional: make this device discoverable for easier pairing the first time
+            // Check permissions and settings *again* in case user denied them onStart
+            if (!ensurePermissionsAndSettings()) return@setOnClickListener
+
+            // Optional: make this device discoverable
             val intent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
                 .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120)
             makeDiscoverable.launch(intent)
@@ -102,7 +109,9 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         }
 
         btnConnect.setOnClickListener {
-            ensureBluetoothOn()
+            // Check permissions and settings *again* in case user denied them onStart
+            if (!ensurePermissionsAndSettings()) return@setOnClickListener
+
             discoverAndShow()
         }
 
@@ -113,13 +122,8 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         btnReset.setOnClickListener {
             // Stop any active listening or connection threads
             btService.stopAll()
-
-            // Clear the log TextView
             tvLog.text = ""
-
-            // Also cancel discovery if it’s still running
             stopDiscovery()
-
             toast("Bluetooth reset — stopped all connections and cleared logs")
             finish()
         }
@@ -127,6 +131,10 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
 
     override fun onStart() {
         super.onStart()
+        // *** THIS IS THE AUTOMATIC PROMPT ***
+        // Automatically ask for permissions and to enable Bluetooth/Location when screen starts
+        ensurePermissionsAndSettings()
+
         btService.attachListener(this) // THIS screen owns callbacks while visible
     }
 
@@ -142,17 +150,72 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
 
     // ---------------- helpers ----------------
 
-    private fun ensureBluetoothOn() {
+    /**
+     * Checks if device Location (GPS) is enabled.
+     * On Android 12+ (S), this is no longer required for Bluetooth scanning.
+     */
+    private fun isLocationEnabled(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return true
+        }
+        val locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        return locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+    }
+
+    /** Shows a toast and opens the device Location settings */
+    private fun promptEnableLocation() {
+        // Only prompt for location setting on older Android versions
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            toast("Please turn on device Location to discover devices.")
+            val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            startActivity(intent)
+        }
+    }
+
+    /**
+     * This is the main check. It ensures all permissions are granted and all
+     * required device settings (BT, Location) are enabled.
+     * @return `true` if all is good, `false` if something is missing.
+     */
+    private fun ensurePermissionsAndSettings(): Boolean {
+        // 1. Check for Bluetooth Adapter
         if (!btAdapter.isEnabled) {
             val intent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
             enableBt.launch(intent)
+            toast("Please turn on Bluetooth")
+            return false // Stop here, will re-check when user returns
         }
-        reqPerms.launch(neededPerms)
+
+        // 2. Check for Location Setting (on older Android)
+        if (!isLocationEnabled()) {
+            promptEnableLocation()
+            return false // Stop here, will re-check when user returns
+        }
+
+        // 3. Check for Runtime Permissions
+        if (!hasBtPerms()) {
+            reqPerms.launch(neededPerms)
+            toast("Please grant all permissions")
+            return false // Stop here, will re-check when user returns
+        }
+
+        return true // All permissions and settings are active!
     }
 
     @SuppressLint("MissingPermission")
     private fun discoverAndShow() {
-        if (!hasBtPerms()) { reqPerms.launch(neededPerms); return }
+        // This check is redundant if we call ensurePermissionsAndSettings() first,
+        // but it's good practice as a final safeguard.
+        if (!hasBtPerms()) {
+            toast("Permissions are required to find devices.")
+            reqPerms.launch(neededPerms)
+            return
+        }
+        if (!isLocationEnabled()) {
+            promptEnableLocation()
+            return
+        }
 
         discovered.clear()
         devicesAdapter.clear()
@@ -167,9 +230,9 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         stopDiscovery()
         discoveryReceiver = BtDiscoveryReceiver(
             onFound = { d ->
-                if (discovered.none { it.address == d.address }) {
+                if (d.name != null && discovered.none { it.address == d.address }) { // Only add named devices
                     discovered.add(d)
-                    devicesAdapter.add("FOUND: ${d.name ?: "Unknown"} (${d.address})")
+                    devicesAdapter.add("FOUND: ${d.name} (${d.address})")
                 }
             },
             onFinished = { toast("Discovery finished") }
@@ -192,19 +255,24 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
 
     @SuppressLint("MissingPermission")
     private fun connectTo(device: BluetoothDevice) {
-        if (!hasBtPerms()) { reqPerms.launch(neededPerms); return }
+        if (!ensurePermissionsAndSettings()) return // Final check
+
         stopDiscovery()                // connecting while discovering is flaky
         btService.connect(device)      // client role set inside service
         appendLog("Client: connecting to ${device.name ?: device.address}…")
     }
 
+    /** Checks if all *runtime permissions* have been granted. */
     private fun hasBtPerms(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
                     PackageManager.PERMISSION_GRANTED &&
                     ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) ==
+                    PackageManager.PERMISSION_GRANTED &&
+                    ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_ADVERTISE) ==
                     PackageManager.PERMISSION_GRANTED
         } else {
+            // For Android 11 (API 30) and below
             ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
                     PackageManager.PERMISSION_GRANTED
         }
@@ -212,10 +280,9 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
 
     @SuppressLint("MissingPermission")
     private fun localDeviceName(): String {
-        // On Android 12+ you must hold BLUETOOTH_CONNECT to read adapter.name
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val has = ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-            if (!has) return "Missing BLUETOOTH_CONNECT permission"
+        if (!hasBtPerms()) {
+            reqPerms.launch(neededPerms)
+            return "Missing Perms"
         }
 
         val name = btAdapter?.name
@@ -227,6 +294,7 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
 
     override fun onLog(msg: String) = appendLog(msg)
 
+    @SuppressLint("MissingPermission")
     override fun onConnected(deviceName: String) {
         appendLog("Connected to $deviceName")
 
@@ -237,7 +305,7 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
         // Handoff: release listener here to avoid routing messages to the lobby during transition
         btService.detachListener()
 
-        // Switch screens immediately (no delay needed now)
+        // Switch screens immediately
         val intent = Intent(this, GameActivityRemote::class.java)
             .putExtra("PLAYER_SYMBOL", mySymbol)
             .putExtra("OPPONENT_NAME", deviceName)

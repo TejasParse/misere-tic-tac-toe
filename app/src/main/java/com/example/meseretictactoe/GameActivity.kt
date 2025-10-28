@@ -120,7 +120,7 @@ class GameActivity : AppCompatActivity() {
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                handleBackButtonPress()
+                handleOnBackPressed()
             }
         })
 
