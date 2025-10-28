@@ -21,6 +21,7 @@ import androidx.core.app.ActivityCompat
 import com.example.meseretictactoe.bt.BtKeeper
 import com.example.meseretictactoe.bt.BluetoothService
 import com.example.meseretictactoe.bt.BtDiscoveryReceiver
+import org.json.JSONObject
 
 class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener {
 
@@ -72,6 +73,15 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
     private val reqPerms = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { /* no-op */ }
+
+    private var startDialog: android.app.AlertDialog? = null
+
+    private fun dismissStartDialog() {
+        try {
+            startDialog?.let { if ( it.isShowing ) it.dismiss() }
+        } catch (_: Exception) { /* no-op */ }
+        startDialog = null
+    }
 
     // ---------------- lifecycle ----------------
 
@@ -140,11 +150,13 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
 
     override fun onStop() {
         super.onStop()
+        dismissStartDialog()
 //        btService.detachListener()     // avoid stale refs / races
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        dismissStartDialog()
         stopDiscovery()                // don’t tear down the socket here
     }
 
@@ -298,14 +310,60 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
     override fun onConnected(deviceName: String) {
         appendLog("Connected to $deviceName")
 
-        // Map roles to symbols: client (the tapper) = O, host (listener) = X
+        // Detach listener temporarily to avoid routing messages during dialog
+//        btService.detachListener()
+
+        runOnUiThread {
+            val builder = android.app.AlertDialog.Builder(this)
+            builder.setTitle("Who goes first?")
+            builder.setMessage("Choose who will start the game.")
+
+            builder.setPositiveButton("Me") { dialog, _ ->
+                launchGameActivity(deviceName, goesFirst = true)
+                val payload = JSONObject().apply {
+                    put("type", "start_game")
+                    put("your_symbol", "O")
+                    put("opponent_name", localDeviceName())
+                }.toString()
+                btService.send(payload)
+                dialog.dismiss()
+            }
+
+            builder.setNegativeButton("Opponent") { dialog, _ ->
+                launchGameActivity(deviceName, goesFirst = false)
+                val payload = JSONObject().apply {
+                    put("type", "start_game")
+                    put("your_symbol", "X")
+                    put("opponent_name", localDeviceName())
+                }.toString()
+                btService.send(payload)
+                dialog.dismiss()
+            }
+
+
+            startDialog = builder.create().apply {
+                setCanceledOnTouchOutside(false)
+                show()
+            }
+        }
+    }
+
+    private fun launchGameActivity(deviceName: String, goesFirst: Boolean) {
         val role = btService.currentRole
-        val mySymbol = if (role == BluetoothService.Role.CLIENT) "O" else "X"
+        val mySymbol: String
+        val opponentSymbol: String
 
-        // Handoff: release listener here to avoid routing messages to the lobby during transition
-        btService.detachListener()
+        // Decide symbols based on user choice
+        if (goesFirst) {
+            mySymbol = "X"
+            opponentSymbol = "O"
+        } else {
+            mySymbol = "O"
+            opponentSymbol = "X"
+        }
 
-        // Switch screens immediately
+        dismissStartDialog()
+
         val intent = Intent(this, GameActivityRemote::class.java)
             .putExtra("PLAYER_SYMBOL", mySymbol)
             .putExtra("OPPONENT_NAME", deviceName)
@@ -322,6 +380,26 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
 
     override fun onMessageReceived(text: String) {
         appendLog("RX: $text") // still visible if someone messages in lobby
+
+        try {
+            val json = JSONObject(text)
+            val type = json.optString("type")
+
+            if (type == "start_game" ) {
+
+                val your_symbol = json.optString("your_symbol", "X")
+                val opponent_name = json.optString("opponent_name", "opponent")
+
+                // Reverse perspective for the receiver
+                val goesFirst = if (your_symbol == "X") true else false
+
+                launchGameActivity(opponent_name, goesFirst = goesFirst)
+                return
+            }
+        } catch (_: Exception) {
+            // not a JSON payload, ignore or log
+        }
+
     }
 
     // ---------------- UI utils ----------------

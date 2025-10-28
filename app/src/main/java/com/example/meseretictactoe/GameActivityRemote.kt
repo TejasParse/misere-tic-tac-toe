@@ -37,6 +37,11 @@ data class ResetRequestPayload(val type: String = "reset_request")
 data class ResetConfirmPayload(val type: String = "reset_confirm")
 data class ResetRejectPayload(val type: String = "reset_reject")
 
+data class ResetWithOpponentSymbol(
+    val type: String = "reset_with_opponent_turn",
+    val opponent_symbol: String
+)
+
 // Payload for graceful disconnect
 data class DisconnectPayload(val type: String = "disconnect")
 
@@ -74,6 +79,9 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
 
     private lateinit var btService: BluetoothService
     private val gson = Gson() // Reusable Gson instance
+
+    private var whoStartsDialog: android.app.AlertDialog? = null
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -150,7 +158,8 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
         confirmResetDialogButtonYes.setOnClickListener {
             // User accepts opponent's reset request
             sendResetConfirm() // Send confirmation back
-            resetGame()        // Reset locally
+//            resetGame()        // Reset locally
+            showWhoStartsDialog()
             confirmResetDialog.visibility = View.GONE
         }
         confirmResetDialogButtonNo.setOnClickListener {
@@ -250,6 +259,11 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
     }
     // --- End Send Helper Functions ---
 
+    private fun sendOpponentSymbol(opponentSymbol: String) {
+        sendJson(ResetWithOpponentSymbol(
+            opponent_symbol = opponentSymbol
+        ))
+    }
 
     private fun onCellClicked(view: View) {
         if (!isGameActive || isResetPending) {
@@ -348,6 +362,39 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
         }
     }
 
+    fun dismissWhoStartsDialog() {
+        try {
+            whoStartsDialog?.dismiss()
+        } catch (_: Exception) { }
+        whoStartsDialog = null
+    }
+
+    private fun showWhoStartsDialog() {
+        if (whoStartsDialog?.isShowing == true) return // prevent duplicates
+
+        val builder = android.app.AlertDialog.Builder(this)
+            .setTitle("Who starts?")
+            .setMessage("Choose who will make the first move.")
+            .setCancelable(false)
+            .setPositiveButton("Me") { dialog, _ ->
+                Toast.makeText(this, "You chose to start.", Toast.LENGTH_SHORT).show()
+                resetGame("X")
+                sendOpponentSymbol("O")
+                dialog.dismiss()
+                whoStartsDialog = null
+            }
+            .setNegativeButton("Opponent") { dialog, _ ->
+                Toast.makeText(this, "Opponent will start.", Toast.LENGTH_SHORT).show()
+                resetGame("O")
+                sendOpponentSymbol("X")
+                dialog.dismiss()
+                whoStartsDialog = null
+            }
+
+        whoStartsDialog = builder.create().apply { show() }
+    }
+
+
     override fun onMessageReceived(text: String) {
         val msg = text.trim()
         Log.i("BLUETOOTH_RECEIVE", "Received raw: $msg")
@@ -378,7 +425,8 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
                     "reset_confirm" -> {
                         Log.d("BLUETOOTH_RECEIVE", "Processing ResetConfirmPayload")
                         isResetPending = false // No longer pending
-                        resetGame()
+//                        resetGame()
+                        showWhoStartsDialog()
                         Toast.makeText(this, "Opponent accepted reset.", Toast.LENGTH_SHORT).show()
                     }
                     "reset_reject" -> {
@@ -394,6 +442,11 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
                         Log.d("BLUETOOTH_RECEIVE", "Processing DisconnectPayload")
                         Toast.makeText(this, "Opponent left the game.", Toast.LENGTH_LONG).show()
                         finish() // Close the activity
+                    }
+                    "reset_with_opponent_turn" -> {
+                        val payload = gson.fromJson(msg, ResetWithOpponentSymbol::class.java)
+                        dismissWhoStartsDialog()
+                        resetGame(payload.opponent_symbol)
                     }
                     else -> {
                         // Handle potential older payloads or unknown types if necessary
@@ -490,12 +543,13 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
     /**
      * Resets the game state locally. Triggered by receiving ResetConfirm or accepting opponent's request.
      */
-    private fun resetGame() {
+    private fun resetGame(playerSymbol1: String) {
         Log.i("GameActivityRemote", "resetGame() called.")
         board = Array(9) { ' ' }
         isGameActive = true
         isResetPending = false // Reset is done
         current_turn = 0   // X always starts after reset
+        player_symbol = playerSymbol1
         updateStatusText()
         playAgainButton.visibility = View.GONE
         backToHomeButton.visibility = View.GONE
