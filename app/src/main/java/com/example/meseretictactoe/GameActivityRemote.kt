@@ -1,6 +1,7 @@
 package com.example.meseretictactoe
 
 import android.content.Context
+import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.os.Handler
@@ -116,6 +117,9 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
 
         backToHomeButton.setOnClickListener {
             sendDisconnect()
+            val intent = Intent(this, MainActivity::class.java)
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
             finish()
         }
 
@@ -128,6 +132,9 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
 
         dialogButtonYes.setOnClickListener {
             sendDisconnect()
+            val intent = Intent(this, MainActivity::class.java)
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
             finish()
         }
         dialogButtonNo.setOnClickListener { exitDialog.visibility = View.GONE }
@@ -148,10 +155,12 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
         confirmResetDialogButtonNo.setOnClickListener {
             sendResetReject()
             confirmResetDialog.visibility = View.GONE
-            if (!isGameActive && !isResetPending) {
-                isGameActive = true
-                enableBoardInteraction()
-            }
+            isResetPending = false
+            isGameActive = true
+//            if (!isGameActive && !isResetPending) {
+//                isGameActive = true
+//                enableBoardInteraction()
+//            }
             updateStatusText()
             Toast.makeText(this, "Reset declined", Toast.LENGTH_SHORT).show()
         }
@@ -317,6 +326,9 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
             if (!isFinishing) {
                 Toast.makeText(this, "Connection lost. Opponent left.", Toast.LENGTH_LONG).show()
                 Log.w("GameActivityRemote", "onDisconnected callback received.")
+                val intent = Intent(this, MainActivity::class.java)
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
                 finish()
             }
         }
@@ -402,6 +414,9 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
                     "disconnect" -> {
                         Log.d("BLUETOOTH_RECEIVE", "Processing DisconnectPayload")
                         Toast.makeText(this, "Opponent left the game.", Toast.LENGTH_LONG).show()
+                        val intent = Intent(this, MainActivity::class.java)
+                        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
                         finish()
                     }
                     "reset_with_opponent_turn" -> {

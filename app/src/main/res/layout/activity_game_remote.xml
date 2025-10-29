@@ -73,7 +73,6 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -88,6 +87,7 @@
             android:layout_marginEnd="32dp"
             android:backgroundTint="@color/button_background"
             android:text="Play Again"
+            android:visibility="invisible"
             android:textColor="@android:color/white" />
 
         <Button
@@ -98,6 +98,7 @@
             android:layout_marginStart="32dp"
             android:layout_marginEnd="32dp"
             android:text="Back to Home"
+            android:visibility="invisible"
             android:textColor="@color/button_background" />
 
     </LinearLayout>
