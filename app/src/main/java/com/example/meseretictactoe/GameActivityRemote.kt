@@ -332,6 +332,9 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
     private fun showWhoStartsDialog() {
         if (whoStartsDialog?.isShowing == true) return
 
+        // Generative AI Used: ChatGPT (OpenAI, October 25, 2025)
+        // Purpose: To start a dialog that asks both players a choice on who goes first
+        // Prompt: "Write a kotlin code  to start a global dialog that gives the user two options, Me or Opponent that decides who goes first"
         val builder = android.app.AlertDialog.Builder(this)
             .setTitle("Who starts?")
             .setMessage("Choose who will make the first move.")
@@ -483,6 +486,9 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
         }
     }
 
+    // Generative AI Used: ChatGPT (OpenAI, October 25, 2025)
+    // Purpose: Reset all variables related to game
+    // Prompt: "Write a kotlin function to reset all the game variables and start a new game with empty board"
     private fun resetGame(playerSymbol1: String) {
         Log.i("GameActivityRemote", "resetGame() called.")
         board = Array(9) { ' ' }
@@ -573,6 +579,9 @@ class GameActivityRemote : AppCompatActivity(), BluetoothService.Listener {
         }
     }
 
+    // Generative AI Used: ChatGPT (OpenAI, October 14, 2025)
+    // Purpose: Load game history records from SharedPreferences and return it as array of GameRecord
+    // Prompt: "Write a kotlin function to load game history records from SharedPreferences and return it as array of GameRecord"
     private fun loadGameRecords(): List<GameRecord> {
         return try {
             val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)

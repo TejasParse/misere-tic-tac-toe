@@ -84,6 +84,9 @@ class MainActivity : AppCompatActivity() {
         loadDifficulty()
     }
 
+    // Generative AI Used: ChatGPT (OpenAI, October 14, 2025)
+    // Purpose: Load difficulty from SharedPreferences and accordingly mark checked radio button
+    // Prompt: "Write a kotlin function to Load difficulty from SharedPreferences with key DIFFICULTY_LEVEL and accordingly mark the corresponding difficulty button as checked"
     private fun loadDifficulty() {
         val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)
         val difficulty = sharedPrefs.getString("DIFFICULTY_LEVEL", "Easy")

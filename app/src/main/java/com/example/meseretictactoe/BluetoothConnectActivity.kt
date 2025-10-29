@@ -273,6 +273,9 @@ class BluetoothConnectActivity : AppCompatActivity(), BluetoothService.Listener 
 
 
         runOnUiThread {
+            // Generative AI Used: ChatGPT (OpenAI, October 25, 2025)
+            // Purpose: To start a dialog that asks both players a choice on who goes first
+            // Prompt: "Write a kotlin code to start a global dialog that gives the user two options, Me or Opponent that decides who goes first"
             val builder = android.app.AlertDialog.Builder(this)
             builder.setTitle("Who goes first?")
             builder.setMessage("Choose who will start the game.")

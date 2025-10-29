@@ -212,6 +212,9 @@ class GameActivity : AppCompatActivity() {
         saveGameRecord(resultText)
     }
 
+    // Generative AI Used: ChatGPT (OpenAI, October 25, 2025)
+    // Purpose: Reset all variables related to game
+    // Prompt: "Write a kotlin function to reset all the game variables and start a new game with empty board"
     private fun resetGame() {
         board = Array(9) { ' ' }
         isGameActive = true
@@ -255,6 +258,9 @@ class GameActivity : AppCompatActivity() {
         editor.apply()
     }
 
+    // Generative AI Used: ChatGPT (OpenAI, October 14, 2025)
+    // Purpose: Load game history records from SharedPreferences and return it as array of GameRecord
+    // Prompt: "Write a kotlin function to load game history records from SharedPreferences and return it as array of GameRecord"
     private fun loadGameRecords(): List<GameRecord> {
         val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)
         val gson = Gson()

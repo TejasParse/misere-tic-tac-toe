@@ -27,6 +27,9 @@ class HistoryActivity : AppCompatActivity() {
         }
     }
 
+    // Generative AI Used: ChatGPT (OpenAI, October 14, 2025)
+    // Purpose: Load game history records from SharedPreferences and return it as array of GameRecord
+    // Prompt: "Write a kotlin function to load game history records from SharedPreferences and return it as array of GameRecord"
     private fun loadGameRecords(): List<GameRecord> {
         val sharedPrefs = getSharedPreferences("GamePrefs", Context.MODE_PRIVATE)
         val gson = Gson()
